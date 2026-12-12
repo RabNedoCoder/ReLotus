@@ -39,6 +39,7 @@ public final class Themes {
     public static final String KEY_TEXT = "theme_text";
     public static final String KEY_BACKGROUND = "theme_background";
     public static final String KEY_STRENGTH = "theme_strength";
+    public static final String KEY_PRESET = "theme_md3_preset";
 
     /** What the mod falls back to: TikTok's own dark, near enough. */
     private static final int TEXT = 0xFFFFFFFF;
@@ -179,24 +180,52 @@ public final class Themes {
         return now == null || now.dark != isDark() ? read() : now;
     }
 
+    public static int presetIndex() {
+        if (isMaterial()) return 0;
+        return number(KEY_PRESET, 0);
+    }
+
+    private static int presetSurface(int preset, boolean dark) {
+        switch (preset) {
+            case 1: return dark ? 0xFF1D0D10 : 0xFFFFF8F8; // MD3 Re:lotus Burgundy
+            case 2: return dark ? 0xFF11131C : 0xFFFAF8FF; // MD3 Indigo
+            case 3: return dark ? 0xFF111510 : 0xFFF7FBF1; // MD3 Sage
+            case 4: return dark ? 0xFF121212 : 0xFFFAFAFA; // MD3 Monochrome
+            default: return dark ? 0xFF141218 : 0xFFFEF7FF; // MD3 Baseline / Monet fallback
+        }
+    }
+
+    private static int presetOnSurface(int preset, boolean dark) {
+        switch (preset) {
+            case 1: return dark ? 0xFFF7DCE0 : 0xFF23191B;
+            case 2: return dark ? 0xFFE3E1EC : 0xFF1A1B23;
+            case 3: return dark ? 0xFFE1E4DA : 0xFF191D17;
+            case 4: return dark ? 0xFFE6E6E6 : 0xFF1B1B1B;
+            default: return dark ? 0xFFE6E0E9 : 0xFF1D1B20;
+        }
+    }
+
     private static Settled read() {
         boolean dark = isDark();
-        // On unless switched off, and the phone's own palette unless another
-        // was chosen -- but only where the phone has a palette to offer:
-        // before Android 12 there is none, and a theme that is on by default
-        // and paints nothing but its own fallback is worse than no theme.
-        boolean on = flag(KEY_ON, available());
+        // Material 3 dynamic theme ON by default from first launch, following system Light/Dark mode.
+        boolean on = flag(KEY_ON, true);
         boolean material = flag(KEY_MATERIAL, true);
         int chosenText = 0;
         int chosenBackground = 0;
         if (material) {
             chosenText = fromSystem(true);
             chosenBackground = fromSystem(false);
+        } else {
+            int p = number(KEY_PRESET, 0);
+            if (p > 0) {
+                chosenBackground = presetSurface(p, dark);
+                chosenText = presetOnSurface(p, dark);
+            }
         }
         if (chosenText == 0) chosenText = number(modeKey(KEY_TEXT, dark),
-                number(KEY_TEXT, dark ? TEXT : 0xFF161823));
+                number(KEY_TEXT, presetOnSurface(0, dark)));
         if (chosenBackground == 0) chosenBackground = number(modeKey(KEY_BACKGROUND, dark),
-                number(KEY_BACKGROUND, dark ? BACKGROUND : 0xFFFFFFFF));
+                number(KEY_BACKGROUND, presetSurface(0, dark)));
 
         int strength = number(KEY_STRENGTH, 100);
         if (strength < 0) strength = 0;
@@ -204,8 +233,6 @@ public final class Themes {
 
         Settled fresh = new Settled(on, material, dark,
                 chosenText, chosenBackground, strength);
-        // not kept until there is a context to have read the settings with:
-        // an answer given too early would otherwise be the answer for good
         if (Margy.context() != null) settled = fresh;
         return fresh;
     }
@@ -224,27 +251,40 @@ public final class Themes {
 
     public static void reset() {
         SharedPreferences p = prefs();
-        if (p != null) p.edit().putBoolean(KEY_ON, false).remove(KEY_MATERIAL)
+        if (p != null) p.edit().putBoolean(KEY_ON, true).putBoolean(KEY_MATERIAL, true)
+                .remove(KEY_PRESET)
                 .remove(KEY_TEXT).remove(KEY_BACKGROUND)
                 .remove(modeKey(KEY_TEXT, true)).remove(modeKey(KEY_TEXT, false))
                 .remove(modeKey(KEY_BACKGROUND, true)).remove(modeKey(KEY_BACKGROUND, false))
                 .remove(KEY_STRENGTH).apply();
+        Accent.setMaterial(true);
         forget();
         AppearanceColors.reset();
     }
 
     public static void preset(int chosen) {
-        boolean dark = isDark();
-        int background = dark
-                ? (chosen == 1 ? 0xFF0D1B2A : 0xFF161823)
-                : (chosen == 1 ? 0xFFEAF3FA : 0xFFF8F8F8);
-        int text = dark ? 0xFFFFFFFF : 0xFF161823;
         SharedPreferences p = prefs();
-        if (p != null) p.edit().putBoolean(KEY_ON, true)
-                .putBoolean(KEY_MATERIAL, false)
-                .putInt(modeKey(KEY_BACKGROUND, dark), background)
-                .putInt(modeKey(KEY_TEXT, dark), text)
-                .putInt(KEY_STRENGTH, 100).apply();
+        if (chosen <= 0) {
+            if (p != null) p.edit().putBoolean(KEY_ON, true)
+                    .putBoolean(KEY_MATERIAL, true)
+                    .putInt(KEY_PRESET, 0)
+                    .putInt(KEY_STRENGTH, 100).apply();
+            Accent.setMaterial(true);
+        } else {
+            if (p != null) p.edit().putBoolean(KEY_ON, true)
+                    .putBoolean(KEY_MATERIAL, false)
+                    .putInt(KEY_PRESET, chosen)
+                    .putInt(KEY_STRENGTH, 100).apply();
+            int accent;
+            switch (chosen) {
+                case 1: accent = 0xFF984061; break; // Re:lotus Burgundy
+                case 2: accent = 0xFF4B5CC4; break; // MD3 Indigo
+                case 3: accent = 0xFF386A20; break; // MD3 Sage
+                case 4: accent = 0xFF5F6368; break; // MD3 Monochrome
+                default: accent = 0xFF6750A4; break;
+            }
+            Accent.set(accent);
+        }
         forget();
     }
 
@@ -260,9 +300,12 @@ public final class Themes {
         if (context == null || Build.VERSION.SDK_INT < 31) return 0;
         try {
             boolean dark = isDark();
-            int id = forText == dark
-                    ? android.R.color.system_neutral1_50
-                    : android.R.color.system_neutral1_900;
+            int id;
+            if (dark) {
+                id = forText ? android.R.color.system_neutral1_50 : android.R.color.system_neutral1_900;
+            } else {
+                id = forText ? android.R.color.system_neutral1_900 : android.R.color.system_neutral1_10;
+            }
             return context.getColor(id);
         } catch (Throwable ignored) {
             return 0;
@@ -298,7 +341,7 @@ public final class Themes {
         // how far this colour is from its own theme's background: in the dark
         // theme the background is the black end, in the light theme the white
         float level = brightness(colour);
-        if (!isDark()) level = 1.0f - level;
+        if (!now.dark) level = 1.0f - level;
 
         int mixed = mix(now.ground, now.text, level);
         return (colour & 0xFF000000) | (mixed & 0xFFFFFF);
@@ -954,29 +997,18 @@ public final class Themes {
         return dark;
     }
 
-    /** What the screen on top is painted with, if it says plainly. */
+    /** Follow the system Light/Dark configuration cleanly without being misled by video-feed black decor. */
     private static Boolean painted() {
         try {
             android.app.Activity here = Watch.here();
-            if (here == null) return null;
-            // the mod's own screens are painted its own way, which says nothing about TikTok's
-            if (here.getClass().getName().startsWith("cat.narezany.margyt.")) return null;
-            android.view.View decor = here.getWindow() == null
-                    ? null : here.getWindow().getDecorView();
-            android.graphics.drawable.Drawable ground =
-                    decor == null ? null : decor.getBackground();
-            if (ground instanceof android.graphics.drawable.ColorDrawable) {
-                int colour = ((android.graphics.drawable.ColorDrawable) ground).getColor();
-                if (android.graphics.Color.alpha(colour) == 255) {
-                    return Boolean.valueOf(brightness(colour) < 0.5f);
-                }
+            if (here != null) {
+                Configuration config = here.getResources().getConfiguration();
+                return Boolean.valueOf((config.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                        == Configuration.UI_MODE_NIGHT_YES);
             }
-            Configuration config = here.getResources().getConfiguration();
-            return Boolean.valueOf((config.uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                    == Configuration.UI_MODE_NIGHT_YES);
         } catch (Throwable ignored) {
-            return null;
         }
+        return null;
     }
 
     /** The application's own idea, which is the phone's unless TikTok says otherwise. */

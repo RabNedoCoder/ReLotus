@@ -566,7 +566,7 @@ public final class Badge {
         public void onClick(View widget) {
             if (Version.TEST || Version.LITE) android.util.Log.i("MargyT", "badge: tapped, in " + widget.getContext());
             String head = badge.title != null && badge.title.length() > 0
-                    ? badge.title : "LotusTok";
+                    ? badge.title : "Re:lotus";
             if (SupportCard.isSupporter(badge)) {
                 // the supporter's badge leads to how to get one
                 final android.content.Context where = widget.getContext();

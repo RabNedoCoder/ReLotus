@@ -869,9 +869,9 @@ final class Local {
         add("Каталог плагинов",
                 "Каталог плагінів",
                 "Plugin catalog");
-        add("Каталог LotusTok подключён по умолчанию. Можно указать другой HTTPS JSON-каталог; пустой адрес отключает магазин.",
-                "Каталог LotusTok підключено за замовчуванням. Можна вказати інший HTTPS JSON-каталог; порожня адреса вимикає магазин.",
-                "LotusTok's catalog is connected by default. You can give another HTTPS JSON catalog; an empty address switches the store off.");
+        add("Каталог Re:lotus подключён по умолчанию. Можно указать другой HTTPS JSON-каталог; пустой адрес отключает магазин.",
+                "Каталог Re:lotus підключено за замовчуванням. Можна вказати інший HTTPS JSON-каталог; порожня адреса вимикає магазин.",
+                "Re:lotus's catalog is connected by default. You can give another HTTPS JSON catalog; an empty address switches the store off.");
         add("Серии",
                 "Серії",
                 "Streaks");
@@ -920,9 +920,9 @@ final class Local {
         add("Без расписания",
                 "Без розкладу",
                 "No schedule");
-        add("Обновление LotusTok",
-                "Оновлення LotusTok",
-                "LotusTok update");
+        add("Обновление Re:lotus",
+                "Оновлення Re:lotus",
+                "Re:lotus update");
         add(" с",
                 " с",
                 " s");

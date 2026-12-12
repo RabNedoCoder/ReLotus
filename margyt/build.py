@@ -52,12 +52,12 @@ ALARM_ACTIONS = [
 # builds the list -- but the screen has to still be called this for the mod to
 # recognise it, so the build checks rather than hopes.
 TIKTOK_SETTINGS = "com.ss.android.ugc.aweme.setting.ui.SettingContainerActivity"
-LABEL = "LotusTok"
+LABEL = "Re:lotus"
 
 # The screen has no launcher entry of its own -- it is opened from the row in
 # TikTok's settings -- but an activity still wants a label: it is what the
 # recents card and any "open with" list show.
-SETTINGS_LABEL = "LotusTok settings"
+SETTINGS_LABEL = "Re:lotus settings"
 SETTINGS_THEME = "Theme_DeviceDefault_Light_NoActionBar"
 
 # what a renamed provider authority ends in, so two mods of the same app can
@@ -698,7 +698,7 @@ class Build:
         self.detail("%d icons added to the resource table as package 0x%02X"
                     % (len(names), self.ICON_PACKAGE))
 
-        # LotusTok's own icon is TikTok's own icon resource, redrawn in place: it is
+        # Re:lotus's own icon is TikTok's own icon resource, redrawn in place: it is
         # adaptive with a monochrome layer for themed icons, and an id of the app's
         # own package, which every launcher reads (an id of a package of our own
         # draws fine but is not tinted by some of them)
@@ -725,7 +725,7 @@ class Build:
         self.detail("the bloom icon added: layers 0x%08X, 0x%08X; icon 0x%08X"
                     % (bloom.BACKGROUND_ID, bloom.FOREGROUND_ID, bloom.ICON_ID))
 
-        # LotusTok's own icon is the one the home screen shows from the start:
+        # Re:lotus's own icon is the one the home screen shows from the start:
         # its alias is on, and TikTok's entry is switched off in the manifest
         # (the runtime switcher does the same once another icon is chosen)
         for index, (key, name) in enumerate(self.ICONS):

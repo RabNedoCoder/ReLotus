@@ -64,22 +64,6 @@ final class Skin {
      * the row measured is kept instead, and used again here.
      */
     static Skin remembered(Context context) {
-        try {
-            SharedPreferences prefs =
-                    context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE);
-            if (prefs.contains("skin_card")) {
-                return new Skin(
-                        prefs.getInt("skin_page", 0xFF000000),
-                        prefs.getInt("skin_card", 0xFF1C1C1E),
-                        prefs.getInt("skin_text", 0xFFFFFFFF),
-                        prefs.getInt("skin_margin", Math.round(
-                                16 * context.getResources().getDisplayMetrics().density)),
-                        prefs.getInt("skin_radius", Math.round(
-                                12 * context.getResources().getDisplayMetrics().density)),
-                        true);
-            }
-        } catch (Throwable ignored) {
-        }
         return fallback(context);
     }
 
@@ -118,12 +102,35 @@ final class Skin {
         boolean dark = (context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         float density = context.getResources().getDisplayMetrics().density;
+        int page = dark ? 0xFF141218 : 0xFFFEF7FF;
+        int card = dark ? 0xFF211F26 : 0xFFF3EDF7;
+        int text = dark ? 0xFFE6E0E9 : 0xFF1D1B20;
+        if (Themes.isEnabled()) {
+            if (Themes.isMaterial() && android.os.Build.VERSION.SDK_INT >= 31) {
+                try {
+                    page = context.getColor(dark
+                            ? android.R.color.system_neutral1_900
+                            : android.R.color.system_neutral1_10);
+                    card = context.getColor(dark
+                            ? android.R.color.system_neutral1_800
+                            : android.R.color.system_neutral1_50);
+                    text = context.getColor(dark
+                            ? android.R.color.system_neutral1_50
+                            : android.R.color.system_neutral1_900);
+                } catch (Throwable ignored) {
+                }
+            } else {
+                page = Themes.backgroundInUse();
+                text = Themes.text();
+                card = NavBar.mix(page, text, dark ? 0.08f : 0.055f);
+            }
+        }
         return new Skin(
-                dark ? 0xFF000000 : 0xFFFFFFFF,
-                dark ? 0xFF1C1C1E : 0xFFF5F5F5,
-                dark ? 0xFFFFFFFF : 0xFF161823,
+                page,
+                card,
+                text,
                 Math.round(16 * density),
-                Math.round(12 * density),
+                Math.round(24 * density),
                 false);
     }
 

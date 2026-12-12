@@ -770,8 +770,8 @@ final class DesignPreview extends View {
         int page = mix(skin.card, skin.page, md);
         fill(page);
         canvas.drawRect(0, 0, w, span(), paint);
-        String[] who = {name(), "LotusTok", "Maria"};
-        String[] said = {Local.of("Привет!"), Local.of("LotusTok лучший мод!"), Local.of("да, да, LotusTok лучший мод!")};
+        String[] who = {name(), "Re:lotus", "Maria"};
+        String[] said = {Local.of("Привет!"), Local.of("Re:lotus лучший мод!"), Local.of("да, да, Re:lotus лучший мод!")};
         String[] when = {"15:42", "14:08", Local.of("Вчера")};
         for (int i = 0; i < 3; i++) {
             float y = 8f + i * (md > 0.5f ? 68f : 66f);

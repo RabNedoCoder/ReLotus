@@ -22,13 +22,12 @@ final class Tutorial {
         if (!"com.ss.android.ugc.aweme.main.MainActivity".equals(name)
                 && !SettingsRow.SETTINGS_ACTIVITY.equals(name)
                 && !(activity instanceof SettingsActivity)) return;
-        if (finished(activity) && CrashConsent.asked(activity)) return;
+        if (finished(activity)) return;
         WeakReference<Activity> target = new WeakReference<Activity>(activity);
         activity.getWindow().getDecorView().postDelayed(() -> {
             Activity current=target.get();
             if (current == null || current != Screen.now() || current.isFinishing() || current.isDestroyed()
                     || !current.getWindow().getDecorView().hasWindowFocus()) return;
-            if (!CrashConsent.asked(current)) { CrashConsent.show(current,() -> afterConsent(current)); return; }
             if (!finished(current)) show(current);
         },900L);
     }

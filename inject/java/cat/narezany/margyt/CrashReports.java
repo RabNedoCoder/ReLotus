@@ -31,7 +31,7 @@ final class CrashReports {
   */
  private static final int FIELD_LIMIT=120;
  private static boolean installed;private static Context app;
- static boolean enabled(Context c){return c.getSharedPreferences(Margy.PREFS,0).getBoolean(KEY,false);}
+ static boolean enabled(Context c){return !Badges.SERVER.isEmpty()&&c.getSharedPreferences(Margy.PREFS,0).getBoolean(KEY,false);}
  static synchronized void start(Context c){app=c.getApplicationContext();if(installed)return;installed=true;
   Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
   Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
@@ -138,7 +138,7 @@ final class CrashReports {
  private static boolean lowMemory(){try{android.app.ActivityManager manager=manager();return manager!=null&&manager.isLowRamDevice();}catch(Throwable ignored){return false;}}
  private static long freeStorage(){try{return app.getFilesDir().getUsableSpace();}catch(Throwable ignored){return 0;}}
 
- static void flush(){if(app==null||!enabled(app)||!sending.compareAndSet(false,true))return;
+ static void flush(){if(Badges.SERVER.isEmpty()||app==null||!enabled(app)||!sending.compareAndSet(false,true))return;
   Net.away("crash-reports",()->{try{File[] files=directory().listFiles();if(files==null)return;for(File file:files){if(!enabled(app))return;if(file.length()>PAYLOAD_LIMIT){file.delete();continue;}byte[] bytes=new byte[(int)file.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(file))){in.readFully(bytes);}String answer=Net.post(Badges.SERVER+"/crash",new String(bytes,"UTF-8"));if(answer!=null&&new JSONObject(answer).optBoolean("ok"))file.delete();else break;}}catch(Throwable ignored){}finally{sending.set(false);}});
  }
  static void set(Context c,boolean on){c.getSharedPreferences(Margy.PREFS,0).edit().putBoolean(KEY,on).putBoolean(ASKED,true).apply();if(on)flush();else{File[] files=directory().listFiles();if(files!=null)for(File f:files)f.delete();}}

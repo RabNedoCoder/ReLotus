@@ -1,8 +1,8 @@
 {
-  "_comment": "What the app checks to know whether it is out of date. Served by our own server (tok.lotustok.bond/updates). `url` is the apk of this version.",
-  "version": "1.4.0",
-  "url": "https://tok.lotustok.bond/updates/lotustok-1.4.0.apk",
-  "notes": "A support section with the supporter badge and how to get it, the assistant in private messages, and the badge pictures on the server.",
-  "notes_ru": "Раздел «Поддержать проект» с бейджем саппортера и способами поддержки, помощник в личке, картинки бейджей с нашего сервера.",
-  "notes_uk": "Розділ «Підтримати проєкт» з бейджем підтримувача й способами підтримки, помічник в особистих, картинки бейджів із нашого сервера."
+  "_comment": "Re:lotus update descriptor checked by Updater.java.",
+  "version": "1.0.0",
+  "url": "https://github.com/RabNedoCoder/ReLotus/releases/latest",
+  "notes": "Re:lotus initial release: Material 3 & Monet themes by default, light Monet fix, zero external backend or telemetry.",
+  "notes_ru": "Первый релиз Re:lotus: Material 3 и динамические цвета Monet по умолчанию, исправлена светлая тема Monet, вырезаны сторонний бэкенд, бейджи и телеметрия.",
+  "notes_uk": "Перший реліз Re:lotus: Material 3 і динамічні кольори Monet за замовчуванням, виправлена світла тема Monet, вирізані сторонній бекенд, бейджі й телеметрія."
 }

@@ -89,10 +89,17 @@ public final class Accent {
         Context context = Margy.context();
         if (context == null || android.os.Build.VERSION.SDK_INT < 31) return 0;
         try {
-            return context.getResources().getColor(
-                    android.R.color.system_accent1_400, context.getTheme());
+            int res = Themes.isDark()
+                    ? android.R.color.system_accent1_200
+                    : android.R.color.system_accent1_600;
+            return context.getResources().getColor(res, context.getTheme());
         } catch (Throwable ignored) {
-            return 0;
+            try {
+                return context.getResources().getColor(
+                        android.R.color.system_accent1_400, context.getTheme());
+            } catch (Throwable ignored2) {
+                return 0;
+            }
         }
     }
 

@@ -55,6 +55,7 @@ final class DepGame {
     }
 
     static void ask(final String action, final JSONObject extra, final Heard then) {
+        if (Badges.SERVER.isEmpty()) { MAIN.post(() -> then.heard(0, null)); return; }
         final String uid = Account.id();
         final String token = uid == null ? "" : Mine.token();
         if (uid == null || token.length() == 0) {

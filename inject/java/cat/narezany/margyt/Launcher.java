@@ -37,7 +37,7 @@ public final class Launcher {
     /** The empty name is TikTok's own, the one the build did not add. */
     public static final String DEFAULT = "";
 
-    /** The icons the build ships. TikTok's own is not offered: LotusTok's is the plain one. */
+    /** The icons the build ships. TikTok's own is not offered: Re:lotus's is the plain one. */
     public static String[] all() {
         if (Shots.KEYS.length == 0) return new String[] {DEFAULT};
         return Shots.KEYS.clone();
@@ -65,7 +65,7 @@ public final class Launcher {
 
     public static String chosen() {
         SharedPreferences prefs = prefs();
-        // the first icon the build ships is LotusTok's own, and it is the one shown
+        // the first icon the build ships is Re:lotus's own, and it is the one shown
         // until another is chosen
         String first = Shots.KEYS.length > 0 ? Shots.KEYS[0] : DEFAULT;
         String which = prefs == null ? first : prefs.getString(KEY, first);

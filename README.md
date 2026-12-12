@@ -1,14 +1,13 @@
 <div align="center">
 
-<img src="assets/lotustok_banner.png" alt="LotusTok" width="640">
+<img src="assets/relotus_banner.png" alt="Re:lotus" width="640">
 
-**A TikTok mod for Android.**
-Based on [MargyT](https://git.narez.xyz/narezany/MargyT).
-Built from the official apk with the patches in this repository.
+**Re:lotus — a TikTok mod for Android.**
+Clean Material 3 / Monet fork based on [MargyT](https://git.narez.xyz/narezany/MargyT).
+No external backend, no telemetry, no badges or donation walls — dynamic Material You colors and system light/dark theming out of the box.
 
-[![channel](https://img.shields.io/badge/channel-LotusTok-0A0A0A?style=flat-square)](https://t.me/LotusTok)
-[![forum](https://img.shields.io/badge/forum-lotustokforum-0A0A0A?style=flat-square)](https://t.me/lotustokforum)
-[![faq](https://img.shields.io/badge/faq-lotustokfaq-0A0A0A?style=flat-square)](https://t.me/lotustokfaq)
+[![channel](https://img.shields.io/badge/Telegram-@relotustok-4A151D?style=flat-square)](https://t.me/relotustok)
+[![releases](https://img.shields.io/badge/GitHub-ReLotus-1A0709?style=flat-square)](https://github.com/RabNedoCoder/ReLotus/releases)
 [![plugins](https://img.shields.io/badge/plugins-docs-0A0A0A?style=flat-square)](docs/plugins.md)
 [![licence](https://img.shields.io/badge/licence-GPL--3.0-0A0A0A?style=flat-square)](#licence)
 
@@ -20,7 +19,7 @@ Keeps TikTok's own package, `com.zhiliaoapp.musically`, so it goes in **instead
 of** the official app rather than beside it: uninstall TikTok first, then
 install this. arm64 only. No root.
 
-Everything the mod adds is on one screen: **Settings and privacy → MargyT**,
+Everything the mod adds is on one screen: **Settings and privacy → Re:lotus**,
 the first row. There is no second icon on the home screen — the mod goes in
 through TikTok's own settings and nowhere else.
 
@@ -99,7 +98,7 @@ files — 104 distinct shades — plus the 72 places the bytecode spells a colou
 out as a constant.
 
 Those last 72 are the only ones that can still change afterwards: the mod sends
-them through itself, so the palette in **Settings and privacy → MargyT** moves
+them through itself, so the palette in **Settings and privacy → Re:lotus** moves
 them while the app runs. The rest are read by the framework out of the resource
 table, inside its own code, and no client without root rewrites a 25 MB table
 it has already mapped. So the palette reaches the code and `--accent` reaches
@@ -249,7 +248,7 @@ the file instead, read-only, out of one directory, for that one intent.
 
 Other people's code, running inside this one. A plugin is a zip — `.mtp` —
 holding a manifest, a dex and an icon; installing one from
-**Settings and privacy → MargyT → Plugins** unpacks it into the app's own
+**Settings and privacy → Re:lotus → Plugins** unpacks it into the app's own
 files, and the switch loads it with `DexClassLoader` and starts calling its
 hooks. There is no storage permission involved: the document picker is the only
 way in.
@@ -295,7 +294,7 @@ rather than added to `res/`, because adding one resource means rewriting a
 <details>
 <summary><b>A row in TikTok's own settings</b></summary>
 
-**Settings and privacy → MargyT**, at the top of the list, drawn like the rows
+**Settings and privacy → Re:lotus**, at the top of the list, drawn like the rows
 around it.
 
 The row is not written into the bytecode that builds that list, and it could

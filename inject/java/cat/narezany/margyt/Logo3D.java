@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.zip.InflaterInputStream;
 
 /**
- * The LotusTok mark as a model that can be turned: the .glb it was made as (every piece of it,
+ * The Re:lotus mark as a model that can be turned: the .glb it was made as (every piece of it,
  * with its thickness) kept in this file in a packed form, and drawn with OpenGL into a view that
  * is a view like any other, so it scrolls with the page it is on.
  *
@@ -473,7 +473,7 @@ final class Logo3D extends TextureView implements TextureView.SurfaceTextureList
         super(context);
         setOpaque(false);
         setSurfaceTextureListener(this);
-        setContentDescription("LotusTok");
+        setContentDescription("Re:lotus");
     }
 
     @Override

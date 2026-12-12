@@ -41,10 +41,10 @@ public final class Badges {
      * and everything else the mod asks over the network go through it. Granting a badge is done
      * in its panel, and the app picks it up within a few minutes -- no new build.
      */
-    public static final String SERVER = "https://tok.lotustok.bond/api";
+    public static final String SERVER = "";
 
-    private static final String SOURCE = SERVER + "/badges";
-    private static final String FILES = SERVER + "/icon/";
+    private static final String SOURCE = "";
+    private static final String FILES = "";
 
     // the server answers 304 while nothing changed, so asking every few minutes costs a few hundred bytes
     private static final long EVERY = 5 * 60 * 1000L;
@@ -72,9 +72,9 @@ public static final String KEY = "badges_on";
 
     private static volatile Boolean cached;
 
-    /** Always on: there is no switch for the badges any more. */
+    /** Badges backend removed in Re:lotus. */
     public static boolean isEnabled() {
-        if (true) return true;
+        if (true) return false;
         Boolean known = cached;
         if (known != null) return known;
         try {
@@ -229,6 +229,7 @@ public static final String KEY = "badges_on";
      * TikTok has drawn anything.
      */
     public static synchronized void start(Context context) {
+        if (SERVER.isEmpty()) return;
         if (started) return;
         started = true;
 
@@ -260,6 +261,7 @@ public static final String KEY = "badges_on";
     }
 
     private static void refresh(final Context context) {
+        if (SERVER.isEmpty()) return;
         Net.away("badges", new Runnable() {
             @Override
             public void run() {

@@ -16,7 +16,7 @@ import android.view.View;
  * title, a neon "news / updates" line and a white "Subscribe" pill. The whole card is the button.
  */
 final class ChannelBanner extends View {
-    static final String URL = "https://t.me/margytiktok";
+    static final String URL = "https://t.me/relotustok";
     /** The design is drawn on a 1107 x 356 board and scaled to the width it gets. */
     private static final float W = 1107f, H = 356f;
     private static final float[][] SPARKS = {
@@ -34,7 +34,7 @@ final class ChannelBanner extends View {
         super(context);
         setClickable(true);
         setFocusable(true);
-        setContentDescription(Text.CHANNEL_TITLE + " LotusTok. " + Text.CHANNEL_NEWS_A + Text.CHANNEL_NEWS_B + ". " + Text.CHANNEL_SUBSCRIBE);
+        setContentDescription(Text.CHANNEL_TITLE + " Re:lotus. " + Text.CHANNEL_NEWS_A + Text.CHANNEL_NEWS_B + ". " + Text.CHANNEL_SUBSCRIBE);
         // A paper plane on a -1..1 board: the lit wing and body, and the shaded fold under them.
         plane.moveTo(-1f, 0.12f); plane.lineTo(1f, -0.78f); plane.lineTo(0.32f, 0.86f);
         plane.lineTo(-0.02f, 0.3f); plane.lineTo(-0.26f, 0.5f); plane.lineTo(-0.3f, 0.22f); plane.close();
@@ -77,7 +77,7 @@ final class ChannelBanner extends View {
 
         box.set(0, 0, w, H * s);
         if (background == null || backgroundWidth != w) {
-            background = new LinearGradient(0, 0, w, H * s, 0xFF3DB9F7, 0xFF2A97D3, Shader.TileMode.CLAMP);
+            background = new LinearGradient(0, 0, w, H * s, 0xFF4A151D, 0xFF1A0709, Shader.TileMode.CLAMP);
             backgroundWidth = w;
         }
         ink.setShader(background);
@@ -99,7 +99,7 @@ final class ChannelBanner extends View {
         canvas.scale(46 * s, 46 * s);
         paint(ink,0xFFFFFFFF);
         canvas.drawPath(plane, ink);
-        paint(ink,argb(0x88, 0xA9D7F7));
+        paint(ink,argb(0x88, 0xE6A1AA));
         canvas.drawPath(fold, ink);
         canvas.restore();
 
@@ -109,18 +109,18 @@ final class ChannelBanner extends View {
         paint(ink,0xFFFFFFFF);
         ink.setTextSize(64 * s);
         canvas.drawText(Text.CHANNEL_TITLE, 265 * s, 102 * s, ink);
-        canvas.drawText("LotusTok", 265 * s, 168 * s, ink);
+        canvas.drawText("Re:lotus", 265 * s, 168 * s, ink);
 
         // Neon line: a wide soft halo, a tight one, then the bright core on top.
         ink.setTextSize(45 * s);
         float breath = 0.55f + 0.45f * phase;
-        int halo = 0xFF7DF9FF;
-        paint(ink,argb(Math.round(0xFF * breath), 0x7DF9FF));
+        int halo = 0xFFFF9AA2;
+        paint(ink,argb(Math.round(0xFF * breath), 0xFFFF9AA2));
         ink.setShadowLayer((22 + 10 * phase) * s, 0, 0, halo);
         canvas.drawText(Text.CHANNEL_NEWS_A, 265 * s, 238 * s, ink);
         canvas.drawText(Text.CHANNEL_NEWS_B, 265 * s, 287 * s, ink);
         ink.setShadowLayer((8 + 4 * phase) * s, 0, 0, halo);
-        paint(ink,0xFFE9FEFF);
+        paint(ink,0xFFFFECEE);
         canvas.drawText(Text.CHANNEL_NEWS_A, 265 * s, 238 * s, ink);
         canvas.drawText(Text.CHANNEL_NEWS_B, 265 * s, 287 * s, ink);
         ink.clearShadowLayer();
@@ -129,7 +129,7 @@ final class ChannelBanner extends View {
         pill.set(615 * s, 118 * s, 1055 * s, 236 * s);
         paint(ink,isPressed() ? 0xE6FFFCF7 : 0xFFFFFCF7);
         canvas.drawRoundRect(pill, 59 * s, 59 * s, ink);
-        paint(ink,0xFF2C93CE);
+        paint(ink,0xFF4A151D);
         ink.setTextAlign(Paint.Align.CENTER);
         float size = 52 * s;
         ink.setTextSize(size);

@@ -34,9 +34,9 @@ public final class Updater {
 
     private Updater() {}
 
-    /** Our own server's file: what the latest LotusTok is and where its apk is. */
+    /** Re:lotus repository update descriptor. */
     private static final String SOURCE =
-            "https://tok.lotustok.bond/updates/version.json";
+            "https://raw.githubusercontent.com/RabNedoCoder/ReLotus/main/version.json";
 
     public static final String KEY_REMIND = "update_remind";
 
@@ -225,7 +225,7 @@ public final class Updater {
         final Context context=caller.getApplicationContext();
         final String url=where;
         final File apk = file(context);
-        final DownloadTasks.Control control=DownloadTasks.begin("update",Local.of("Обновление LotusTok"),Local.of("Мод"),()->fetch(context));
+        final DownloadTasks.Control control=DownloadTasks.begin("update",Local.of("Обновление Re:lotus"),Local.of("Мод"),()->fetch(context));
         Net.away("update apk", new Runnable() {
             @Override
             public void run() {

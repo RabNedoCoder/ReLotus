@@ -116,6 +116,7 @@ public final class Proof {
 
     /** Ask for a code to put in the bio. Answers on the main thread. */
     public static void want(final Then then) {
+        if (Badges.SERVER.isEmpty()) { answer(then, false, Text.PROVE_FAILED); return; }
         final String uid = Account.id();
         if (uid == null || uid.length() == 0) {
             answer(then, false, Text.PROVE_NO_ACCOUNT);
@@ -155,6 +156,7 @@ public final class Proof {
      * making somebody type their own name into a box.
      */
     public static void check(final String name, final Then then) {
+        if (Badges.SERVER.isEmpty()) { answer(then, false, Text.PROVE_FAILED); return; }
         final String uid = Account.id();
         if (uid == null || uid.length() == 0) {
             answer(then, false, Text.PROVE_NO_ACCOUNT);
@@ -211,6 +213,7 @@ public final class Proof {
      * so asking for a new code never breaks a bio that already has the old.
      */
     public static void fresh(final Then then) {
+        if (Badges.SERVER.isEmpty()) { answer(then, false, Text.PROVE_FAILED); return; }
         final String uid = Account.id();
         if (uid == null || uid.length() == 0) {
             answer(then, false, Text.PROVE_NO_ACCOUNT);
@@ -245,6 +248,7 @@ public final class Proof {
 
     /** Ask what the code is now, in the thread that just failed a check. */
     private static void mint(String uid) {
+        if (Badges.SERVER.isEmpty()) return;
         try {
             Net.Said said = Net.talk(Badges.SERVER + "/prove",
                     json("uid", uid, "holder", holder));

@@ -119,7 +119,7 @@ COMBINED = BACKGROUND + GLYPH
 MASTER_PNG = "icon_out/play/ic_launcher-512.png"
 
 
-# LotusTok's own mark replaces the note: black on white, traced from
+# Re:lotus's own mark replaces the note: black on white, traced from
 # icons/launcher/lotustok_mono.png by hand-run tooling and kept in lotus.py.
 # The same file serves the themed (Material You) icon, which only reads the
 # shape of the glyph, so the foreground layer is also its monochrome one.

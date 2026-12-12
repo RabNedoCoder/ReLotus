@@ -50,6 +50,7 @@ public final class Gradient {
     }
 
     public static void save(final List<Integer> colours, final Said then) {
+        if (Badges.SERVER.isEmpty()) { if (then != null) then.said(false, ""); return; }
         final String uid = Account.id();
         final String token = Mine.token();
         if (uid == null || token.length() == 0) {
@@ -85,6 +86,7 @@ public final class Gradient {
 
     /** Stop having one. */
     public static void drop(final Said then) {
+        if (Badges.SERVER.isEmpty()) { if (then != null) then.said(false, ""); return; }
         final String uid = Account.id();
         final String token = Mine.token();
         if (uid == null || token.length() == 0) {

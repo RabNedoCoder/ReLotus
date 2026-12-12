@@ -192,6 +192,7 @@ public final class Frames {
             if (then != null) then.said(false, Mine.PROVE);
             return;
         }
+        if (Badges.SERVER.isEmpty()) { saving = false; return; }
         final String id = wanted;
         Net.away("frames: wear", () -> {
             boolean ok = false;
@@ -538,7 +539,7 @@ public final class Frames {
         Net.away("frame picture", () -> {
             byte[] raw = Net.read(cache);
             if (raw == null || remember(path, raw) == null) {
-                raw = Net.bytes(Badges.SERVER + "/icon/" + path);
+                raw = Badges.SERVER.isEmpty() ? null : Net.bytes(Badges.SERVER + "/icon/" + path);
                 if (raw != null && remember(path, raw) != null) Net.save(cache, raw);
             }
         });

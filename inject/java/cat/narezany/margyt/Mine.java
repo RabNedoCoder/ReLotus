@@ -109,6 +109,7 @@ public final class Mine {
      * is not known until the app has signed in anyway.
      */
     public static void ask(final Runnable then) {
+        if (Badges.SERVER.isEmpty()) return;
         final String uid = Account.id();
         if (uid == null || uid.length() == 0) return;
         Net.away("badges: mine", new Runnable() {
@@ -155,6 +156,7 @@ public final class Mine {
 
     /** Save the order and what is shown. Answers on the main thread. */
     public static void save(final List<Held> order, final Said then) {
+        if (Badges.SERVER.isEmpty()) { if (then != null) then.said(false, ""); return; }
         final String uid = Account.id();
         final String token = token();
         if (uid == null || token.length() == 0) {
@@ -215,6 +217,7 @@ public final class Mine {
 
     /** Take the badge that is free until the day it is not. */
     public static void takeFree(final Said then) {
+        if (Badges.SERVER.isEmpty()) { if (then != null) then.said(false, ""); return; }
         final String uid = Account.id();
         final String token = token();
         if (uid == null || token.length() == 0) {

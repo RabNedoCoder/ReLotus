@@ -72,9 +72,9 @@ final class Md3 {
         Boolean known = ON[which];
         if (known != null) return known;
         Context context = Margy.context();
-        if (context == null) return which == PROFILE || which == INBOX;  // too early to know; not remembered
-        // the profile and the inbox unless switched off; the feed and its icons only when switched on
-        boolean value = which == PROFILE || which == INBOX;
+        if (context == null) return true;  // too early to know; not remembered
+        // Full Material 3 enabled by default from first launch
+        boolean value = true;
         try {
             value = context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE).getBoolean(KEYS[which], value);
         } catch (Throwable ignored) {

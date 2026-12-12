@@ -124,7 +124,7 @@ final class Text {
     static final String DL_LOW=pick("Минимальное доступное","Мінімальна доступна","Lowest available");
     static final String DL_AUDIO=pick("Только звук","Лише звук","Audio only");
     static final String FRAME_QUALITY=pick("Размер кадра","Розмір кадру","Frame size");
-    static final String VIDEO_ACTIONS_HINT=pick("Удерживайте «Отправить» на видео, чтобы открыть действия LotusTok.","Утримуйте «Надіслати» на відео, щоб відкрити дії LotusTok.","Hold Share on a video to open LotusTok actions.");
+    static final String VIDEO_ACTIONS_HINT=pick("Удерживайте «Отправить» на видео, чтобы открыть действия Re:lotus.","Утримуйте «Надіслати» на відео, щоб відкрити дії Re:lotus.","Hold Share on a video to open Re:lotus actions.");
     static final String APPLY=pick("Применить","Застосувати","Apply");
     static final String RAIL=pick("Скрытие панелей в ленте","Приховування панелей у стрічці","Hide feed panels");
     static final String RAIL_NOTE=pick("Выключите то, что мешает: оно пропадёт из ленты, а остальные кнопки сдвинутся вниз и займут освободившееся место. Вкладка «Рекомендации» убирает и соседние (сообщество, город). Ник автора скрывается вместе с датой публикации.","Вимкніть те, що заважає: воно зникне зі стрічки, а решта кнопок зсунеться вниз і займе вільне місце. Вкладка «Рекомендації» прибирає й сусідні (спільнота, місто). Нік автора зникає разом з датою публікації.","Switch off what is in the way: it leaves the feed, and the other buttons move down to fill the gap. Hiding For You also hides the tabs beside it (community, city). The author name goes together with the posting date.");
@@ -148,20 +148,20 @@ final class Text {
     static final String HIDDEN_RESTORE_ALL=pick("Вернуть всё","Повернути все","Restore all");
     static final String HIDDEN_NEXT_PAGE=pick("Изменения применятся при следующей загрузке ленты.","Зміни застосуються під час наступного завантаження стрічки.","Changes apply when the feed next loads.");
 
-    static final String ROW = pick("Настройки LotusTok", "Налаштування LotusTok", "LotusTok settings");
+    static final String ROW = pick("Настройки Re:lotus", "Налаштування Re:lotus", "Re:lotus settings");
     static final String UPDATE_UNAVAILABLE = pick(
-            "Источник обновлений LotusTok ещё не настроен",
-            "Джерело оновлень LotusTok ще не налаштовано",
-            "The LotusTok update source is not configured yet");
+            "Источник обновлений Re:lotus ещё не настроен",
+            "Джерело оновлень Re:lotus ще не налаштовано",
+            "The Re:lotus update source is not configured yet");
     static final String DIAGNOSTICS = pick("Диагностика", "Діагностика", "Diagnostics");
     static final String COPY_DIAGNOSTICS = pick("Копировать диагностику",
             "Копіювати діагностику", "Copy diagnostics");
     static final String PROFILE_STYLE = pick("Оформление профиля",
             "Оформлення профілю", "Profile style");
     static final String LITE_GOOGLE = pick(
-            "Вход через Google в LotusTok Lite не работает. Войди по почте или номеру телефона.",
-            "Вхід через Google у LotusTok Lite не працює. Увійди за поштою або номером телефону.",
-            "Signing in with Google does not work in LotusTok Lite. Use your e-mail or phone number.");
+            "Вход через Google в Re:lotus Lite не работает. Войди по почте или номеру телефона.",
+            "Вхід через Google у Re:lotus Lite не працює. Увійди за поштою або номером телефону.",
+            "Signing in with Google does not work in Re:lotus Lite. Use your e-mail or phone number.");
     static final String APPEARANCE = pick("Внешний вид", "Зовнішній вигляд", "Appearance");
     static final String PROFILE_PREVIEW = pick("Так значок будет выглядеть у ника",
             "Так значок виглядатиме біля імені", "Badge preview beside nickname");
@@ -205,12 +205,12 @@ final class Text {
     static final String PROFILE_GLOW = pick("Мягкое свечение", "М’яке сяйво", "Subtle glow");
     static final String PROFILE_ANIMATED = pick("Анимировать градиент", "Анімувати градієнт", "Animate gradient");
     static final String PROFILE_SPEED = pick("Скорость градиента", "Швидкість градієнта", "Gradient speed");
-    static final String PROFILE_SHARE = pick("Показывать стиль другим LotusTok",
-            "Показувати стиль іншим LotusTok", "Share style with other LotusTok users");
+    static final String PROFILE_SHARE = pick("Показывать стиль другим Re:lotus",
+            "Показувати стиль іншим Re:lotus", "Share style with other Re:lotus users");
     static final String PROFILE_SHARE_WAIT = pick(
-            "Общий стиль станет доступен после подключения HTTPS-сервера LotusTok",
-            "Спільний стиль стане доступним після підключення HTTPS-сервера LotusTok",
-            "Shared style needs a LotusTok HTTPS service");
+            "Общий стиль станет доступен после подключения HTTPS-сервера Re:lotus",
+            "Спільний стиль стане доступним після підключення HTTPS-сервера Re:lotus",
+            "Shared style needs a Re:lotus HTTPS service");
     static final String STORE_OFFLINE = pick("Магазин плагинов недоступен без HTTPS-сервера",
             "Магазин плагінів недоступний без HTTPS-сервера",
             "Plugin store needs an HTTPS service");
@@ -228,8 +228,8 @@ final class Text {
     static final String THEME_PRESETS_NOTE = pick("Классическая, синяя или исходная тема TikTok",
             "Класична, синя або початкова тема TikTok",
             "Classic, blue or original TikTok theme");
-    static final String OPEN_TTCUZ_SITE = pick("Инструкции на сайте LotusTok",
-            "Інструкції на сайті LotusTok", "Instructions on the LotusTok site");
+    static final String OPEN_TTCUZ_SITE = pick("Инструкции на сайте Re:lotus",
+            "Інструкції на сайті Re:lotus", "Instructions on the Re:lotus site");
     static final String THEME_COLOURS = pick("Цвета интерфейса",
             "Кольори інтерфейсу", "Interface colours");
     static final String THEME_COLOURS_NOTE = pick(
@@ -405,15 +405,15 @@ final class Text {
             "Тестовая сборка", "Тестова збірка", "A test build");
 
     static final String TEST_TEXT = pick(
-            "Это тестовая сборка LotusTok — она только для тех, кто поддержал "
+            "Это тестовая сборка Re:lotus — она только для тех, кто поддержал "
                     + "разработку. Настройки мода откроются на аккаунте со значком "
                     + "поддержавшего; TikTok работает как обычно. Если значка нет, "
                     + "поставьте обычную версию с сайта.",
-            "Це тестова збірка LotusTok — вона лише для тих, хто підтримав "
+            "Це тестова збірка Re:lotus — вона лише для тих, хто підтримав "
                     + "розробку. Налаштування мода відкриються на акаунті зі значком "
                     + "того, хто підтримав; TikTok працює як завжди. Якщо значка "
                     + "немає, встановіть звичайну версію з сайту.",
-            "This is a test build of LotusTok, and it is for the people who paid "
+            "This is a test build of Re:lotus, and it is for the people who paid "
                     + "for the work. The mod's settings open on an account with the "
                     + "supporter badge; TikTok itself works as usual. Without the "
                     + "badge, install the ordinary version from the site.");
@@ -438,9 +438,9 @@ final class Text {
     static final String GRADIENT = pick("Градиент на ник", "Градієнт на нік", "Name gradient");
 
     static final String GRADIENT_NOTE = pick(
-            "Ник в градиенте видят все, у кого стоит LotusTok. Менять можно раз в минуту.",
-            "Нік у градієнті бачать усі, у кого стоїть LotusTok. Міняти можна раз на хвилину.",
-            "Everyone running LotusTok sees it. Changing is allowed once a minute.");
+            "Ник в градиенте видят все, у кого стоит Re:lotus. Менять можно раз в минуту.",
+            "Нік у градієнті бачать усі, у кого стоїть Re:lotus. Міняти можна раз на хвилину.",
+            "Everyone running Re:lotus sees it. Changing is allowed once a minute.");
 
     static final String GRADIENT_ONLY = pick(
             "Только для поддержавших разработку",
@@ -470,9 +470,9 @@ final class Text {
             "Подтвердить аккаунт", "Підтвердити акаунт", "Prove the account is yours");
 
     static final String PROVE_NOTE = pick(
-            "Без этого сервер не даст менять значки и градиент. Подтверждение через бота @lotustokapp.",
-            "Без цього сервер не дасть змінювати значки й градієнт. Підтвердження через бота @lotustokapp.",
-            "Without it the server will not let anything be changed. Done through the bot @lotustokapp.");
+            "Без этого сервер не даст менять значки и градиент. Подтверждение через бота @relotustok.",
+            "Без цього сервер не дасть змінювати значки й градієнт. Підтвердження через бота @relotustok.",
+            "Without it the server will not let anything be changed. Done through the bot @relotustok.");
 
     static final String PROVE_DONE = pick(
             "Аккаунт подтверждён", "Акаунт підтверджено", "Account proved");
@@ -483,9 +483,9 @@ final class Text {
             "The account is tied to your Telegram.");
 
     static final String PROVE_HOW = pick(
-            "1. Нажми на код: скопируется команда.\n2. Открой бота @lotustokapp в Telegram и отправь ему её в личку.\n3. Вернись сюда и нажми «Проверить».",
-            "1. Натисни на код: скопіюється команда.\n2. Відкрий бота @lotustokapp у Telegram і надішли йому її в особисті.\n3. Повернись сюди і натисни «Перевірити».",
-            "1. Tap the code: the command is copied.\n2. Open the bot @lotustokapp in Telegram and send it there in a private chat.\n3. Come back here and press Check.");
+            "1. Нажми на код: скопируется команда.\n2. Открой бота @relotustok в Telegram и отправь ему её в личку.\n3. Вернись сюда и нажми «Проверить».",
+            "1. Натисни на код: скопіюється команда.\n2. Відкрий бота @relotustok у Telegram і надішли йому її в особисті.\n3. Повернись сюди і натисни «Перевірити».",
+            "1. Tap the code: the command is copied.\n2. Open the bot @relotustok in Telegram and send it there in a private chat.\n3. Come back here and press Check.");
 
     static final String PROVE_WHY = pick(
             "Код одноразовый и живёт полчаса. Аккаунт привязывается к тому Telegram, из которого код ввели.",
@@ -577,9 +577,9 @@ final class Text {
     // ----------------------------------------------- fixes without an apk
 
     static final String MADE_BY = pick(
-            "Сделал @saintcursed · GPL-3.0 с доп. условиями\nФорк MargyT · @narezany",
-            "Зробив @saintcursed · GPL-3.0 з дод. умовами\nФорк MargyT · @narezany",
-            "Made by @saintcursed · GPL-3.0 with additional terms\nFork of MargyT · @narezany");
+            "Re:lotus · @relotustok · GPL-3.0\nФорк MargyT · @narezany",
+            "Re:lotus · @relotustok · GPL-3.0\nФорк MargyT · @narezany",
+            "Re:lotus · @relotustok · GPL-3.0\nFork of MargyT · @narezany");
 
     static final String TAGS = pick("Фильтр хештегов", "Фільтр хештегів", "Hashtag filter");
 
@@ -667,12 +667,12 @@ final class Text {
 
     static final String DONATE_BANNER_TEXT = pick(
             "От 250 ₽: значок рядом с ником, градиент на ник и закрытый чат. "
-                    + "Значок и градиент видят все с LotusTok.",
+                    + "Значок и градиент видят все с Re:lotus.",
             "Від 250 ₽: значок поруч із ніком, градієнт на нік і закритий чат. "
-                    + "Значок і градієнт бачать усі з LotusTok.",
+                    + "Значок і градієнт бачать усі з Re:lotus.",
             "From 250 roubles: a badge beside your name, a gradient on the name "
                     + "and the private chat. The badge and the gradient are seen "
-                    + "by everyone on LotusTok.");
+                    + "by everyone on Re:lotus.");
 
     static final String DONATE_BANNER_HOW = pick(
             "После перевода — в сообщения канала: чек и ваш ID аккаунта.",
@@ -897,7 +897,7 @@ final class Text {
             "Lock the speed by swiping down");
 
     static final String REMIND_TITLE = pick(
-            "Нравится LotusTok?", "Подобається LotusTok?", "Enjoying LotusTok?");
+            "Нравится Re:lotus?", "Подобається Re:lotus?", "Enjoying Re:lotus?");
 
     static final String REMIND_TEXT = pick(
             "Поддержи разработку — значок рядом с ником, градиент на ник "
@@ -1045,9 +1045,9 @@ final class Text {
             "A free badge for the old lot");
 
     static final String FREE_BADGE_TEXT = pick(
-            "Бирюзовый значок «Использовал LotusTok до 24-го сентября». "
+            "Бирюзовый значок «Использовал Re:lotus до 24-го сентября». "
                     + "После 24-го его больше не выдадут, ни за что.",
-            "Бірюзовий значок «Користувався LotusTok до 24-го вересня». "
+            "Бірюзовий значок «Користувався Re:lotus до 24-го вересня». "
                     + "Після 24-го його більше не видадуть, ні за що.",
             "A turquoise badge that says you were here before the 24th of "
                     + "September. After that nobody gets one, at any price.");
@@ -1484,9 +1484,9 @@ final class Text {
     // First-run question about crash reports.
     static final String CONSENT_TITLE = pick("Помочь исправлять сбои?", "Допомогти виправляти збої?", "Help fix crashes?");
     static final String CONSENT_BODY = pick(
-            "Если LotusTok вылетит, он отправит разработчику технический след сбоя: версию мода и Android, список вызовов. Без сообщений, аккаунта и личных данных.",
-            "Якщо LotusTok вилетить, він надішле розробнику технічний слід збою: версію мода й Android, список викликів. Без повідомлень, акаунта й особистих даних.",
-            "If LotusTok crashes, it sends the developer a technical trace: the mod and Android versions and the call list. No messages, account or personal data.");
+            "Если Re:lotus вылетит, он отправит разработчику технический след сбоя: версию мода и Android, список вызовов. Без сообщений, аккаунта и личных данных.",
+            "Якщо Re:lotus вилетить, він надішле розробнику технічний слід збою: версію мода й Android, список викликів. Без повідомлень, акаунта й особистих даних.",
+            "If Re:lotus crashes, it sends the developer a technical trace: the mod and Android versions and the call list. No messages, account or personal data.");
     static final String CONSENT_NOTE = pick(
             "Выбор можно изменить в настройках мода: «Диагностика» → «Отчёты о сбоях».",
             "Вибір можна змінити в налаштуваннях мода: «Діагностика» → «Звіти про збої».",
@@ -1501,15 +1501,15 @@ final class Text {
     static final String TUTORIAL_DONE = pick("Готово", "Готово", "Done");
     static final String TUTORIAL_SKIP = pick("Пропустить", "Пропустити", "Skip");
     static final String[] TUTORIAL_TITLES = {
-            pick("Добро пожаловать в LotusTok", "Ласкаво просимо в LotusTok", "Welcome to LotusTok"),
+            pick("Добро пожаловать в Re:lotus", "Ласкаво просимо в Re:lotus", "Welcome to Re:lotus"),
             pick("Своя палитра", "Своя палітра", "Your own palette"),
             pick("Защита экрана", "Захист екрана", "Screen protection"),
             pick("Значки и градиент", "Значки й градієнт", "Badges and a gradient"),
             pick("Всё под рукой", "Все під рукою", "Everything at hand")};
     static final String[] TUTORIAL_WORDS = {
-            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → LotusTok.",
-                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → LotusTok.",
-                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → LotusTok."),
+            pick("Все функции мода собраны в одном месте: профиль → меню → настройки TikTok → Re:lotus.",
+                    "Усі функції мода зібрано в одному місці: профіль → меню → налаштування TikTok → Re:lotus.",
+                    "Every feature of the mod lives in one place: profile → menu → TikTok settings → Re:lotus."),
             pick("Откройте «Внешний вид» → «Акцент». Круг — доступный цвет, квадрат — выбранный.",
                     "Відкрийте «Зовнішній вигляд» → «Акцент». Коло — доступний колір, квадрат — вибраний.",
                     "Open Appearance → Accent. A circle is an available colour, a square is the chosen one."),
@@ -1519,9 +1519,9 @@ final class Text {
             pick("В разделе «Профиль» лежат значки и градиент на ник. Чтобы менять их, аккаунт подтверждается один раз: код на минуту ставится в описание профиля.",
                     "У розділі «Профіль» лежать значки й градієнт на нік. Щоб змінювати їх, акаунт підтверджується один раз: код на хвилину ставиться в опис профілю.",
                     "Badges and the gradient on your name live under Profile. Changing them takes proving the account once: a code sits in your bio for a minute."),
-            pick("Прозрачность меняется сразу. Если другой настройке нужен перезапуск, снизу появится кнопка. Отчёты о сбоях включаются в «Диагностике». Это обучение можно открыть снова в LotusTok.",
-                    "Прозорість змінюється одразу. Якщо іншому налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Звіти про збої вмикаються в «Діагностиці». Це навчання можна відкрити знову в LotusTok.",
-                    "Transparency changes at once. When another setting needs a restart, a button appears at the bottom. Crash reports are switched in Diagnostics. You can reopen this tour in LotusTok.")};
+            pick("Прозрачность меняется сразу. Если другой настройке нужен перезапуск, снизу появится кнопка. Отчёты о сбоях включаются в «Диагностике». Это обучение можно открыть снова в Re:lotus.",
+                    "Прозорість змінюється одразу. Якщо іншому налаштуванню потрібен перезапуск, знизу з’явиться кнопка. Звіти про збої вмикаються в «Діагностиці». Це навчання можна відкрити знову в Re:lotus.",
+                    "Transparency changes at once. When another setting needs a restart, a button appears at the bottom. Crash reports are switched in Diagnostics. You can reopen this tour in Re:lotus.")};
 
     private static String pick(String russian, String ukrainian, String english) {
         if (isRu()) return russian;

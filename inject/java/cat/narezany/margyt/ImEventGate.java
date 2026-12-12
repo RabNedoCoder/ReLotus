@@ -33,7 +33,7 @@ final class ImEventGate {
     Object callback=GhostReflect.get(a[1],"l0");
     if(!callbackType.isInstance(callback))throw new IllegalStateException("unexpected HTTP callback");
     callbackType.getMethod("LIZ",Exception.class,String.class,int.class).invoke(callback,new
- CancellationException("LotusTok: "+channel+" not sent"),"cancelled locally by LotusTok",-1000);
+ CancellationException("Re:lotus: "+channel+" not sent"),"cancelled locally by Re:lotus",-1000);
    }catch(Exception e){callbackIssue="пакет удержан; отмена callback: "+e.getClass().getSimpleName();log.log(callbackIssue);}
 
   },channel->{observed[channel.equals("read")?0:1].incrementAndGet();hit.accept(channel);});

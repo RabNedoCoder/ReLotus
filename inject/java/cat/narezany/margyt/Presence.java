@@ -10,7 +10,7 @@ import org.json.JSONObject;
  *
  * The mod keeps two things on the phone -- the id of the account that is signed in and the
  * moment TikTok was last in front -- and sends them to the server: the id, and the version of
- * the mod. The server answers with nothing that matters; it counts who uses LotusTok and when
+ * the mod. The server answers with nothing that matters; it counts who uses Re:lotus and when
  * they were last seen, which is what the panel shows.
  *
  * Nothing else leaves the phone with it: no name, no picture, no list of anything. It is heard
@@ -33,9 +33,9 @@ public final class Presence {
     private static volatile long tried;
     private static volatile boolean sending;
 
-    /** Always on: there is no switch for it, so it cannot be turned off. */
+    /** Disabled in Re:lotus: no telemetry server. */
     public static boolean enabled() {
-        return true;
+        return false;
     }
 
     /** The account that was last seen on this phone, or null. */
@@ -79,7 +79,7 @@ public final class Presence {
     }
 
     private static void tell(final String uid, long now, final SharedPreferences prefs) {
-        if (sending) return;
+        if (Badges.SERVER.isEmpty() || sending) return;
         long sent = prefs.getLong(KEY_SENT, 0L);
         if (now - sent < EVERY || now - tried < RETRY) return;
         tried = now;

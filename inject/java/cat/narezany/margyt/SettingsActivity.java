@@ -85,25 +85,23 @@ public class SettingsActivity extends Activity {
      */
     private static boolean pending;
 
-    /** Where the mod, its people and its money live. */
-    private static final String CHANNEL = "https://t.me/margytiktok";
-    private static final String LOTUS_CHANNEL = "https://t.me/LotusTok";
+    /** Re:lotus links and upstream credit. */
+    private static final String CHANNEL = "https://t.me/relotustok";
+    private static final String LOTUS_CHANNEL = "https://t.me/relotustok";
     private static final String OWNER_TELEGRAM = "https://t.me/narezany";
     private static final String OWNER_TIKTOK =
             "https://tiktok.com/@narezany?_r=1&_t=ZT-99hPDJ26hji_";
-    private static final String MOD_OWNER_TELEGRAM = "https://t.me/saintcursed";
-    private static final String MOD_OWNER_TIKTOK = "https://www.tiktok.com/@pikmis.love";
-    /** Where a receipt goes: the channel's own messages, not somebody's inbox. */
-    private static final String CHANNEL_WRITE = "https://t.me/margytiktok?direct";
-    private static final String TTCUZ = "https://t.me/ttcuzmod";
-    private static final String GIT = "https://git.narez.xyz/narezany/MargyT";
+    private static final String MOD_OWNER_TELEGRAM = "https://t.me/relotustok";
+    private static final String MOD_OWNER_TIKTOK = "";
+    private static final String CHANNEL_WRITE = "https://t.me/relotustok";
+    private static final String TTCUZ = "";
+    private static final String GIT = "https://github.com/RabNedoCoder/ReLotus";
     private static final String DOCS_PLUGINS =
-            "https://git.narez.xyz/narezany/MargyT/src/branch/main/docs/plugins.md";
-    private static final String YOOMONEY = "https://yoomoney.ru/to/4100118196133693";
-    private static final String CARD_NUMBER = "2204120143055305";
-    /** LotusTok's own wallets (the card and YooMoney above are MargyT's). */
-    private static final String WALLET_TON = "UQCs4zwPZJ-rzFFotmWh9G8xwU-QuveDb0ILyLWbXe6bx_xa";
-    private static final String WALLET_TRON = "TLAQzs7XjHBkuwRv3L6RSJbBGpBnHjUwwD";
+            "https://github.com/RabNedoCoder/ReLotus/blob/main/docs/plugins.md";
+    private static final String YOOMONEY = "";
+    private static final String CARD_NUMBER = "";
+    private static final String WALLET_TON = "";
+    private static final String WALLET_TRON = "";
 
     private boolean countriesOpen;
     private boolean accentOpen;
@@ -188,7 +186,7 @@ public class SettingsActivity extends Activity {
         settingsGroup=step==1 ? 1 : step==2 ? 3 : step==3 ? 2 : 0;
         if(step==1)accentOpen=true;
         searchQuery="";rebuild();
-        String section=step==1 ? Text.ACCENT : step==2 ? BURN : step==3 ? Text.GRADIENT : null;
+        String section=step==1 ? Text.ACCENT : step==2 ? BURN : step==3 ? Text.THEME : null;
         View target=section==null ? null : sectionTargets.get(section);
         if(target!=null)page.post(()->page.smoothScrollTo(0,Math.max(0,target.getTop()-dp(20))));
     }
@@ -259,7 +257,7 @@ public class SettingsActivity extends Activity {
             // the head of the home: one card with the name, the version and the state of the updates
             column.addView(SettingsHero.create(this, () -> Updater.check(this, true)));
         } else {
-            column.addView(title(settingsGroup == 0 ? (Version.LITE ? "LotusTok Lite" : "LotusTok") : groupName(settingsGroup)));
+            column.addView(title(settingsGroup == 0 ? (Version.LITE ? "Re:lotus Lite" : "Re:lotus") : groupName(settingsGroup)));
         }
         if(settingsGroup==0 || searchQuery.length()>0)column.addView(searchBox());
         if (settingsGroup != 0) column.addView(wrap(actionRow("info",Local.of("Подсказки"),null,this::showSectionHelp)));
@@ -348,15 +346,6 @@ public class SettingsActivity extends Activity {
         theme.addView(line());
         theme.addView(actionRow("palette", Text.THEME_PRESETS, Text.THEME_PRESETS_NOTE,
                 this::chooseThemePreset));
-        theme.addView(line());
-        theme.addView(themeColoursHead());
-        if (themeColoursOpen) {
-            theme.addView(line());
-            for (String role : AppearanceColors.ROLES) {
-                theme.addView(appearanceColourRow(role));
-                theme.addView(line());
-            }
-        }
         column.addView(wrap(theme));
 
         column.addView(section(Text.FONT));
@@ -373,24 +362,11 @@ public class SettingsActivity extends Activity {
         lang.addView(languageRow());
         column.addView(wrap(lang));
 
-        column.addView(section(Text.GRADIENT));
-        column.addView(wrap(gradientCard()));
-
-        column.addView(section(FRAMES));
-        column.addView(wrap(framesCard()));
-
         column.addView(section(Text.ACCOUNT));
         LinearLayout account = card();
         account.addView(idRow(Text.ACCOUNT_ID, Account.id()));
         account.addView(line());
         account.addView(idRow(Text.ACCOUNT_SEC_ID, Account.secId()));
-        account.addView(line());
-        account.addView(proveRow());
-        if (Proof.proved()) {
-            account.addView(line());
-            account.addView(mineHead());
-            if (mineOpen) account.addView(appear(mineRows()));
-        }
         column.addView(wrap(account));
 
         column.addView(section(MY_PROFILE));
@@ -761,19 +737,17 @@ public class SettingsActivity extends Activity {
 
         column.addView(section(Text.LINKS));
         LinearLayout links = card();
-        links.addView(linkRow("group", Text.CHANNEL, "@LotusTok", LOTUS_CHANNEL));
+        links.addView(linkRow("group", Text.CHANNEL, "@relotustok", LOTUS_CHANNEL));
         links.addView(line());
-        links.addView(linkRow("extension", Text.SOURCE, "narezany/MargyT", GIT));
+        links.addView(linkRow("extension", Text.SOURCE, "RabNedoCoder/ReLotus", GIT));
         column.addView(wrap(links));
 
         column.addView(section(Text.DIAGNOSTICS));
         LinearLayout diagnostics = card();
-        diagnostics.addView(liveToggleRow("bug_report", Local.of("Отчёты о сбоях"),CrashReports.enabled(this),on->CrashReports.set(this,on)));
-        diagnostics.addView(quiet(Local.of("Отправлять разработчику технический стек сбоя. Без сообщений, аккаунта и текста ошибки.")));
         diagnostics.addView(quiet(Diagnostics.report()));
         diagnostics.addView(line());
         diagnostics.addView(actionRow("article", Text.COPY_DIAGNOSTICS, null,
-                () -> copy("LotusTok diagnostics", DevMode.isOn()
+                () -> copy("Re:lotus diagnostics", DevMode.isOn()
                         ? Diagnostics.fullReport() : Diagnostics.report())));
         column.addView(wrap(diagnostics));
 
@@ -798,21 +772,7 @@ public class SettingsActivity extends Activity {
         donateAnchor = wrap(support);
         column.addView(donateAnchor);
 
-        column.addView(section(SUPPORT_BADGE));
-        LinearLayout supporter = card();
-        supporter.addView(supportBadgeRow());
-        column.addView(wrap(supporter));
 
-        column.addView(section(SUPPORT));
-        LinearLayout pay = card();
-        pay.addView(quiet(Local.of("Реквизиты команды LotusTok. Нажмите на адрес, чтобы скопировать.")));
-        pay.addView(walletRow("TON", WALLET_TON));
-        pay.addView(walletRow("TRON (TRC20)", WALLET_TRON));
-        pay.addView(line());
-        pay.addView(quiet(Local.of("Поддержать можно и другими способами. Для этого напишите мне в личные сообщения.")));
-        pay.addView(actionRow("chat", Local.of("Написать @saintcursed"),
-                Local.of("Другие способы и вопросы по бейджу"), () -> open(MOD_OWNER_TELEGRAM)));
-        column.addView(wrap(pay));
 
         // The "fun" shelf (screamers) is switched off for now, kept here to be brought back.
         // column.addView(section(Text.FUN_SCREAMERS));
@@ -1201,7 +1161,7 @@ public class SettingsActivity extends Activity {
             row.setOnClickListener(v -> toggle.performClick());
             card.addView(row);
         }
-        card.addView(quiet(Local.of("Рамка одна: включишь другую, эта снимется. Её видят все, у кого LotusTok.")));
+        card.addView(quiet(Local.of("Рамка одна: включишь другую, эта снимется. Её видят все, у кого Re:lotus.")));
         return card;
     }
 
@@ -2346,16 +2306,20 @@ public class SettingsActivity extends Activity {
         panel.quiet(Text.CANCEL,null); panel.show();
     }
 
-    /** Keep theme presets together in one menu row instead of three buttons. */
+    /** Material 3 theme variations (dynamic Monet + MD3 tonal presets). */
     private void chooseThemePreset() {
-        final String[] choices = {Text.THEME_PRESET_DARK, Text.THEME_PRESET_BLUE,
-                Text.THEME_RESET};
+        final String[] choices = {
+                Local.of("Material You (Monet)"),
+                Local.of("MD3 Re:lotus (Бордовый)"),
+                Local.of("MD3 Индиго"),
+                Local.of("MD3 Шалфей"),
+                Local.of("MD3 Монохром"),
+                Text.THEME_RESET
+        };
         new ModDialog.Builder(this, skin)
                 .setTitle(Text.THEME_PRESETS)
                 .setItems(choices, (dialog, index) -> {
-                    
-                    if (index == 0) Themes.preset(0);
-                    else if (index == 1) Themes.preset(1);
+                    if (index <= 4) Themes.preset(index);
                     else Themes.reset();
                     markChanged();
                     rebuild();
@@ -2702,7 +2666,7 @@ public class SettingsActivity extends Activity {
         // the author and the licence live here as well: the licence asks that
         // a fork keep this line and the card that asks for support, rather
         // than moving the name into print nobody reads
-        view.setText((Version.LITE ? "LotusTok Lite " : "LotusTok ") + Version.MOD
+        view.setText((Version.LITE ? "Re:lotus Lite " : "Re:lotus ") + Version.MOD
                 + (Version.LITE ? " beta  ·  TikTok Lite " : "  ·  TikTok ") + Version.TIKTOK
                 + "\n" + Text.MADE_BY);
         view.setTextColor(skin.muted());
@@ -3052,30 +3016,15 @@ public class SettingsActivity extends Activity {
         return sized(row, 52);
     }
 
-    /** Who made this, and the two ways to pay for it. */
+    /** Project credits. */
     private View thanks() {
         LinearLayout rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         rows.setPadding(0, dp(6), 0, dp(10));
 
         rows.addView(quiet(Text.THANKS_NOTE));
+        rows.addView(person("Re:lotus", Local.of("Канал и обновления: @relotustok"), LOTUS_CHANNEL));
         rows.addView(owner("@narezany", Text.THANKS_OWNER, OWNER_TELEGRAM, OWNER_TIKTOK));
-        rows.addView(owner("pikmis", Text.THANKS_MOD_OWNER, MOD_OWNER_TELEGRAM, MOD_OWNER_TIKTOK));
-        rows.addView(person("Claude Opus 5", Text.THANKS_CLAUDE, null));
-        rows.addView(person("someone's mf", Text.THANKS_TTCUZ, TTCUZ));
-
-        // Support: first MargyT, which LotusTok is built on, then LotusTok itself.
-        rows.addView(line());
-        rows.addView(donateHeading(Local.of("Поддержать MargyT")));
-        rows.addView(quiet(Local.of("Реквизиты автора MargyT, на котором основан LotusTok. Это не наши реквизиты.")));
-        rows.addView(cardRow());
-        rows.addView(linkRow("star", Text.YOOMONEY, Text.YOOMONEY_NOTE, YOOMONEY));
-
-        rows.addView(line());
-        rows.addView(donateHeading(Local.of("Поддержать LotusTok")));
-        rows.addView(quiet(Local.of("Реквизиты команды LotusTok. Нажмите на адрес, чтобы скопировать.")));
-        rows.addView(walletRow("TON", WALLET_TON));
-        rows.addView(walletRow("TRON (TRC20)", WALLET_TRON));
         return rows;
     }
 
@@ -3092,7 +3041,7 @@ public class SettingsActivity extends Activity {
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
         text.addView(label(SUPPORT_BADGE));
-        text.addView(detail(Local.of("Бейдж саппортера рядом с именем, виден всем пользователям LotusTok")));
+        text.addView(detail(Local.of("Бейдж саппортера рядом с именем, виден всем пользователям Re:lotus")));
         row.addView(text, grow());
         row.addView(away());
         Motion.touch(row);
@@ -3257,7 +3206,7 @@ public class SettingsActivity extends Activity {
         into.addView(actionRow("tune", Text.DEV_FLAGS, Text.DEV_FLAGS_NOTE, this::showFlags));
         into.addView(line());
         into.addView(actionRow("article", Text.DEV_FULL_REPORT, Text.DEV_FULL_NOTE,
-                () -> copy("LotusTok full report", Diagnostics.fullReport())));
+                () -> copy("Re:lotus full report", Diagnostics.fullReport())));
         into.addView(line());
         into.addView(toggleRow("tune", Text.DEV_SWITCH, true, on -> {
             if (!on) {
@@ -3659,12 +3608,12 @@ public class SettingsActivity extends Activity {
 
     private void copyDiary() {
         try {
-            StringBuilder out = new StringBuilder("LotusTok\n");
+            StringBuilder out = new StringBuilder("Re:lotus\n");
             if (DevMode.isOn()) out.append(Diagnostics.fullReport());
             else for (String line : Diary.lines()) out.append(line).append('\n');
             ClipboardManager clipboard =
                     (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(ClipData.newPlainText("LotusTok", out.toString()));
+            clipboard.setPrimaryClip(ClipData.newPlainText("Re:lotus", out.toString()));
             Toast.makeText(this, Text.COPIED, Toast.LENGTH_SHORT).show();
         } catch (Throwable error) {
             Toast.makeText(this, String.valueOf(error), Toast.LENGTH_LONG).show();
@@ -3886,7 +3835,6 @@ public class SettingsActivity extends Activity {
         found+=searchHit(results,Text.APPEARANCE,Text.AVATAR_SHAPE,()->{});
         found+=searchHit(results,Text.FPS,Text.FPS,()->{});
         found+=searchHit(results,Text.TAGS,Text.TAGS+" "+Text.TAGS_ADD,()->{});
-        found+=searchHit(results,Text.GRADIENT,Text.GRADIENT,()->{});
         if(found==0){
         found += searchHit(results, Text.REGION, Text.SEARCH_REGION,
                 () -> { countriesOpen = true; });
@@ -3981,13 +3929,13 @@ public class SettingsActivity extends Activity {
             case 8: return Text.FUN;
             case 9: return Local.of("Поддержать проект");
             case 10: return Text.LANGUAGE;
-            default: return "LotusTok";
+            default: return "Re:lotus";
         }
     }
 
     private void showSectionHelp() {
         String[] notes = {"", Local.of("Акцент меняет цвет кнопок и вкладок. Готовые картинки могут сохранять свой цвет. Тема и шрифты настраиваются отдельно. Редактор интерфейса правит любой экран TikTok."),
-                Local.of("Значки, их порядок и градиент на ник. Чтобы что-то менять, аккаунт надо один раз подтвердить. Здесь же вид профиля и удаление своих репостов."),
+                Local.of("Данные аккаунта, раскладка профиля в Material 3 и удаление своих репостов и лайков."),
                 Local.of("Глаз меняет прозрачность кнопок поверх видео; «Защита экрана» теперь здесь же. Удержание «Отправить» открывает скачивание и перемотку. Удерживайте край видео, чтобы ускорить, и потяните вниз, чтобы закрепить скорость."),
                 Local.of("Скачивание, резервные копии, диагностика и журнал. Сохраните копию перед экспериментами."),
                 Local.of("Здесь находятся версия мода, обновления, журнал и участники."), Local.of("Магазин, установка и настройки плагинов. Плагины запускают дополнительный код; устанавливайте только те, которым доверяете."),
@@ -4002,7 +3950,7 @@ public class SettingsActivity extends Activity {
         final ProfileM3.Roles roles = ProfileM3.rolesFor(skin.page);
         String[] icons = {"palette", "group", "play_circle", "tune", "info", "extension", "chat", "flare", "favorite_border", "language"};
         String[] notes = {Local.of("Акцент, тема, шрифты и редактор интерфейса"),
-                Local.of("Значки, градиент, аккаунт и репосты"),
+                Local.of("Аккаунт, раскладка профиля и репосты"),
                 Local.of("Просмотр, кнопки, защита экрана и регион"),
                 Local.of("Скачивание, копии и диагностика"),
                 Local.of("Версия, обновления и участники"), Local.of("Магазин и установленные"),
@@ -4011,7 +3959,7 @@ public class SettingsActivity extends Activity {
         // Shelf order on screen: what people touch daily first, the project itself last.
         // Lite has the shelves that have something on them for it
         // shelf 8 (the fun one) is left out for now
-        int[] shelf = Version.LITE ? new int[] {1, 3, 2, 4, 5, 9, 10} : new int[] {1, 2, 3, 7, 4, 6, 5, 9, 10};
+        int[] shelf = Version.LITE ? new int[] {1, 3, 2, 4, 5, 10} : new int[] {1, 2, 3, 7, 4, 6, 5, 10};
         java.util.List<SettingsHome.Section> list = new java.util.ArrayList<>();
         for (int n = 0; n < shelf.length; n++) {
             final int chosen = shelf[n];
@@ -4105,7 +4053,7 @@ public class SettingsActivity extends Activity {
     private static final String BURN = Local.of("Защита экрана");
     private static final String MY_PROFILE = Local.of("Мой профиль");
     private static final String FRAMES = Local.of("Рамка аватарки");
-    private static final String SUPPORT_BADGE = Local.of("Бейдж LotusTok");
+    private static final String SUPPORT_BADGE = Local.of("Бейдж Re:lotus");
     private static final String SUPPORT = Local.of("Поддержать проект");
     private static final String MESSAGES = Local.of("Личные сообщения");
     private static final String GHOST = Local.of("Призрак");

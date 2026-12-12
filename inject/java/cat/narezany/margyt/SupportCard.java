@@ -36,7 +36,7 @@ final class SupportCard {
     private SupportCard() {}
 
     /** Who the screenshot goes to. */
-    static final String WRITE = "https://t.me/saintcursed";
+    static final String WRITE = "https://t.me/relotustok";
 
     /** The badges that make somebody a supporter, the first one that exists is the one shown. */
     static final String[] BADGES = {"supporter_lotustok", "supporter"};
@@ -103,11 +103,11 @@ final class SupportCard {
             card.addView(sub);
 
             card.addView(step(context, skin, "favorite_border", Local.of("Пожертвование"),
-                    Local.of("Перевод от 20 рублей и больше на реквизиты из раздела «Поддержать проект» в настройках LotusTok.")));
+                    Local.of("Перевод от 20 рублей и больше на реквизиты из раздела «Поддержать проект» в настройках Re:lotus.")));
             card.addView(step(context, skin, "image", Local.of("Подтверждение"),
-                    Local.of("Скриншот перевода отправляется @saintcursed. На нём должны быть видны сумма, дата и время.")));
+                    Local.of("Скриншот перевода отправляется @relotustok. На нём должны быть видны сумма, дата и время.")));
             card.addView(step(context, skin, "star", Local.of("Получение бейджа"),
-                    Local.of("После проверки перевода бейдж появляется рядом с именем у всех пользователей LotusTok.")));
+                    Local.of("После проверки перевода бейдж появляется рядом с именем у всех пользователей Re:lotus.")));
 
             card.addView(chip(context, skin));
 

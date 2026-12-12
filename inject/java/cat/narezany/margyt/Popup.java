@@ -732,7 +732,7 @@ public final class Popup {
                     (android.content.ClipboardManager)
                             context.getSystemService(Context.CLIPBOARD_SERVICE);
             if (board != null) {
-                board.setPrimaryClip(android.content.ClipData.newPlainText("LotusTok", text));
+                board.setPrimaryClip(android.content.ClipData.newPlainText("Re:lotus", text));
             }
         } catch (Throwable ignored) {
         }

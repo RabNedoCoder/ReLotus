@@ -3,7 +3,7 @@ package cat.narezany.margyt;
 import android.content.Context;
 
 /**
- * The developer switch: five taps in a row on the "LotusTok" heading.
+ * The developer switch: five taps in a row on the "Re:lotus" heading.
  *
  * It changes nothing for an ordinary person. Switched on, the diary keeps a lot
  * more lines, writes the detailed ones too, and the settings show and copy a

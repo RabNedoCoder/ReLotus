@@ -79,7 +79,7 @@ final class SettingsHero {
         card.addView(mark, markAt);
 
         TextView name = new TextView(context);
-        name.setText(Version.LITE ? "LotusTok Lite" : "LotusTok");
+        name.setText(Version.LITE ? "Re:lotus Lite" : "Re:lotus");
         name.setTextColor(on);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44f);
         name.setSingleLine(true);
@@ -134,7 +134,7 @@ final class SettingsHero {
                 Math.round(200f * unit));
         size.setMargins(Math.round(16f * unit), Math.round(8f * unit), Math.round(16f * unit), Math.round(4f * unit));
         card.setLayoutParams(size);
-        card.setContentDescription("LotusTok " + Version.MOD);
+        card.setContentDescription("Re:lotus " + Version.MOD);
         return card;
     }
 
