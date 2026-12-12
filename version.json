@@ -1,8 +1,8 @@
 {
   "_comment": "Re:lotus update descriptor checked by Updater.java.",
-  "version": "1.0.0",
-  "url": "https://github.com/RabNedoCoder/ReLotus/releases/latest",
-  "notes": "Re:lotus initial release: Material 3 & Monet themes by default, light Monet fix, zero external backend or telemetry.",
-  "notes_ru": "Первый релиз Re:lotus: Material 3 и динамические цвета Monet по умолчанию, исправлена светлая тема Monet, вырезаны сторонний бэкенд, бейджи и телеметрия.",
-  "notes_uk": "Перший реліз Re:lotus: Material 3 і динамічні кольори Monet за замовчуванням, виправлена світла тема Monet, вирізані сторонній бекенд, бейджі й телеметрія."
+  "version": "1.0.2",
+  "url": "https://github.com/RabNedoCoder/ReLotus/releases/download/v1.0.2/ReLotus-v1.0.2-tiktok-48.2.3.apk",
+  "notes": "Re:lotus v1.0.2 based on TikTok 48.2.3.",
+  "notes_ru": "Re:lotus v1.0.2 на базе TikTok 48.2.3.",
+  "notes_uk": "Re:lotus v1.0.2 на базі TikTok 48.2.3."
 }
