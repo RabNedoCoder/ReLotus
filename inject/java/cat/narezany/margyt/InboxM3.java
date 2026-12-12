@@ -37,12 +37,12 @@ final class InboxM3 {
 
     private InboxM3() {}
 
-    private static final int HEADER = 0x7e0c0350, HIDDEN = 0x7e0c0351, STYLED = 0x7e0c0352, OURS = 0x7e0c0353, CHOSEN = 0x7e0c0354;
+    private static final int HEADER = 0x7e0c0350, HIDDEN = 0x7e0c0351, STYLED = 0x7e0c0352, OURS = 0x7e0c0353, CHOSEN = 0x7e0c0354, AERO_BG = 0x7e0c0355;
 
     private static WeakReference<Page> current = new WeakReference<>(null);
 
     static boolean isEnabled() {
-        return !Version.LITE && Md3.isOn(Md3.KEY_INBOX);
+        return !Version.LITE && (FrutigerAero.isEnabled() || Md3.isOn(Md3.KEY_INBOX));
     }
 
     /** Once a frame, from the screen that watches the rows: with the views the rows are in. */
@@ -124,6 +124,15 @@ final class InboxM3 {
                 roles = ProfileM3.rolesFor(ground);
                 if (header != null) header.dress(roles);
             }
+            if (FrutigerAero.isEnabled() && FrutigerAero.backdropStyle() != FrutigerAero.BACKDROP_NONE) {
+                int bgKey = ground ^ (accent * 31) ^ (FrutigerAero.backdropStyle() * 131) ^ (FrutigerAero.bubblesEnabled() ? 17 : 0);
+                if (!Integer.valueOf(bgKey).equals(root.getTag(AERO_BG))) {
+                    root.setTag(AERO_BG, Integer.valueOf(bgKey));
+                    root.setBackground(FrutigerAero.backdropDrawable(ground, accent, FrutigerAero.isDark(ground)));
+                    bar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                    list.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                }
+            }
             heading();
             stories();
             chips();
@@ -166,12 +175,21 @@ final class InboxM3 {
             // when the chats are being chosen it has its own words, and those are shown
             View selecting = idSelect == 0 ? null : bar.findViewById(idSelect);
             boolean chosen = selecting != null && selecting.getVisibility() == View.VISIBLE && selecting.getWidth() > 0;
-            View barRow = idBarRow == 0 ? null : bar.findViewById(idBarRow);
-            if (barRow != null) {
-                float want = chosen ? 1f : 0f;
-                if (barRow.getAlpha() != want) barRow.setAlpha(want);
+            float want = chosen ? 1f : 0f;
+            if (FrutigerAero.isEnabled()) {
+                for (int i = 0; i < bar.getChildCount(); i++) {
+                    View child = bar.getChildAt(i);
+                    if (child != header && child.getAlpha() != want) child.setAlpha(want);
+                }
+            } else {
+                View barRow = idBarRow == 0 ? null : bar.findViewById(idBarRow);
+                if (barRow != null && barRow.getAlpha() != want) barRow.setAlpha(want);
             }
             header.setVisibility(chosen ? View.GONE : View.VISIBLE);
+            View realMore = idMore == 0 ? null : bar.findViewById(idMore);
+            header.more.setVisibility(realMore != null && realMore.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+            View realFilter = filter();
+            header.filter.setVisibility(realFilter != null && realFilter.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
             View title = idTitle == 0 ? null : bar.findViewById(idTitle);
             CharSequence name = title instanceof TextView ? ((TextView) title).getText() : "";
             header.show(name, unread());
@@ -649,7 +667,13 @@ final class InboxM3 {
         /** Press what TikTok's own bar has under this one. */
         private void press(int id) {
             View real = id == 0 ? null : page.bar.findViewById(id);
-            if (real != null) real.performClick();
+            if (real == null) return;
+            if (!real.performClick() && real instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) real;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    if (g.getChildAt(i).performClick()) return;
+                }
+            }
         }
 
         void show(CharSequence name, int unread) {
@@ -691,7 +715,8 @@ final class InboxM3 {
             if (r == null) return;
             roles = r;
             float unit = getResources().getDisplayMetrics().density;
-            setBackgroundColor(r.ground);
+            boolean aero = FrutigerAero.isEnabled();
+            setBackgroundColor(aero ? android.graphics.Color.TRANSPARENT : r.ground);
             title.setTextColor(r.ink);
             int lit = NavBar.readable(r.primary, r.ground, r.ink, 3f);
             subtitle.setTextColor(r.variant);
@@ -703,23 +728,35 @@ final class InboxM3 {
                 subtitle.setText(coloured);
             }
             for (FrameLayout round : new FrameLayout[] {add, more}) {
-                GradientDrawable disc = new GradientDrawable();
-                disc.setShape(GradientDrawable.OVAL);
-                disc.setColor(r.container);
-                round.setBackground(disc);
+                if (aero) {
+                    round.setBackground(FrutigerAero.glassDrawable(r.container, 999f));
+                } else {
+                    GradientDrawable disc = new GradientDrawable();
+                    disc.setShape(GradientDrawable.OVAL);
+                    disc.setColor(r.container);
+                    round.setBackground(disc);
+                }
             }
             addGlyph.setImageDrawable(new PersonAdd(r.ink));
             moreGlyph.setImageDrawable(new Dots(r.ink));
-            GradientDrawable pill = new GradientDrawable();
-            pill.setColor(r.high);
-            pill.setCornerRadius(28f * unit);
-            capsule.setBackground(pill);
+            if (aero) {
+                capsule.setBackground(FrutigerAero.glassDrawable(r.high, 28f * unit));
+            } else {
+                GradientDrawable pill = new GradientDrawable();
+                pill.setColor(r.high);
+                pill.setCornerRadius(28f * unit);
+                capsule.setBackground(pill);
+            }
             magnifier.setImageDrawable(new Expressive.Magnifier(r.variant));
             hint.setTextColor(r.variant);
-            GradientDrawable square = new GradientDrawable();
-            square.setColor(r.secondary);
-            square.setCornerRadius(14f * unit);
-            filter.setBackground(square);
+            if (aero) {
+                filter.setBackground(FrutigerAero.glassDrawable(r.secondary, 14f * unit));
+            } else {
+                GradientDrawable square = new GradientDrawable();
+                square.setColor(r.secondary);
+                square.setCornerRadius(14f * unit);
+                filter.setBackground(square);
+            }
             Drawable tune = SettingsGlyph.make("tune", r.onSecondary);
             if (tune != null) filterGlyph.setImageDrawable(tune);
         }

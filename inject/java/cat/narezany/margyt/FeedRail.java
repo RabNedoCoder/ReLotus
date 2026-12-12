@@ -5,7 +5,8 @@ import java.util.WeakHashMap;
 /** Native right-area slots only. No frame callbacks, tree walks or removed views. */
 public final class FeedRail {
     public static final String[] KEYS={"rail_show_like","rail_show_comment","rail_show_fav","rail_show_share"};
-    private static final Map<View,State> slots=new WeakHashMap<View,State>();
+    private static final Map<View,State> slots=new WeakHashMap<View,State>();private static final Map<View,Object> components=new WeakHashMap<View,Object>();
+    private static final Map<View,Boolean> avatars=new WeakHashMap<View,Boolean>();
     private static volatile boolean[] shown;
     private static final class State {final int kind;int wanted;State(int k,int v){kind=k;wanted=v;}}
     private FeedRail(){}
@@ -43,7 +44,7 @@ public final class FeedRail {
             Object content=component.getClass().getMethod("getContentView").invoke(component);
             if(!(content instanceof View))return;
             View v=(View)content;
-            synchronized(slots){if(!slots.containsKey(v))slots.put(v,new State(kind,v.getVisibility()));}
+            synchronized(slots){if(!slots.containsKey(v))slots.put(v,new State(kind,v.getVisibility()));components.put(v,component);}
             v.setTag(KNOWN,Boolean.TRUE);
             apply(v);
             if(kind==3)VideoActions.bindNative(component);
@@ -102,5 +103,46 @@ public final class FeedRail {
         java.util.List<View> views;
         synchronized(slots){views=new java.util.ArrayList<View>(slots.keySet());}
         for(View v:views)if(v!=null&&v.isAttachedToWindow()){State state;synchronized(slots){state=slots.get(v);}if(state!=null){Md3.rail(v,state.kind);FeedHide.page(v);}}
+    }
+    /** Currently on-screen slot of the given kind (0=like, 1=comment, 2=fav, 3=share), or null. */
+    static View activeSlot(int kind){
+        View best=null;int bestDist=Integer.MAX_VALUE;
+        int[] loc=new int[2];
+        synchronized(slots){
+            for(Map.Entry<View,State> entry:slots.entrySet()){
+                if(entry.getValue().kind!=kind)continue;
+                View v=entry.getKey();
+                if(v==null||!v.isAttachedToWindow()||v.getWidth()<=0||v.getHeight()<=0)continue;
+                v.getLocationOnScreen(loc);
+                int sh=v.getResources().getDisplayMetrics().heightPixels;
+                int cy=loc[1]+v.getHeight()/2;
+                if(cy<0||cy>sh)continue;
+                int dist=Math.abs(cy-(int)(sh*0.65f));
+                if(dist<bestDist){bestDist=dist;best=v;}
+            }
+        }
+        return best;
+    }
+    /** Active TikTok Assem component for the given slot kind (e.g. VideoCommentAssem for kind=1). */
+    static Object activeComponent(int kind){
+        View v=activeSlot(kind);
+        if(v==null)return null;
+        synchronized(slots){return components.get(v);}
+    }
+    static void registerAvatar(View v){if(v!=null)synchronized(avatars){avatars.put(v,Boolean.TRUE);}}
+    static View activeAvatar(){
+        View best=null;int bestDist=Integer.MAX_VALUE;int[] loc=new int[2];
+        synchronized(avatars){
+            for(View v:avatars.keySet()){
+                if(v==null||!v.isAttachedToWindow()||v.getWidth()<=0||v.getHeight()<=0)continue;
+                v.getLocationOnScreen(loc);
+                int sh=v.getResources().getDisplayMetrics().heightPixels;
+                int cy=loc[1]+v.getHeight()/2;
+                if(cy<0||cy>sh)continue;
+                int dist=Math.abs(cy-(int)(sh*0.55f));
+                if(dist<bestDist){bestDist=dist;best=v;}
+            }
+        }
+        return best;
     }
 }

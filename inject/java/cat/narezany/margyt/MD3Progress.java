@@ -160,11 +160,11 @@ final class MD3Progress {
             ViewGroup home = bar.getParent() instanceof FrameLayout ? (ViewGroup) bar.getParent() : frame;
             WavyBar wavy = new WavyBar(bar.getContext(), bar, track, fill);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, Math.round(dp(bar, 20)));
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.round(dp(bar, 24)));
             lp.gravity = android.view.Gravity.CENTER_VERTICAL;
             home.setClipChildren(false);
             home.addView(wavy, lp);
-            wavy.setTranslationY(-dp(bar, 5));
+            wavy.setTranslationY(-dp(bar, 7));
         } catch (Throwable error) {
             forget(bar);
         }

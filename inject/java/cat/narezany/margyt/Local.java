@@ -1094,5 +1094,86 @@ final class Local {
         add("секунд",
                 "секунд",
                 "seconds");
+        add("Стиль Frutiger Aero",
+                "Стиль Frutiger Aero",
+                "Frutiger Aero style");
+        add("Глянцевое стекло, блики, аква-переключатели и фон в духе Frutiger Aero",
+                "Глянцеве скло, відблиски, аква-перемикачі та фон у стилі Frutiger Aero",
+                "Glossy glass, specular highlights, aqua switches and a Frutiger Aero backdrop");
+        add("Пресет Frutiger Aero",
+                "Пресет Frutiger Aero",
+                "Frutiger Aero preset");
+        add("Включить стиль, небесно-аква акцент и стеклянную панель",
+                "Увімкнути стиль, небесно-аква акцент і скляну панель",
+                "Enable the style, sky-aqua accent and glossy glass navigation bar");
+        add("Frutiger Aero",
+                "Frutiger Aero",
+                "Frutiger Aero");
+        add("В капсуле название видно у открытой вкладки. В плавающей панели видны только иконки. В iOS Liquid Glass и Frutiger Aero подписи видны всегда.",
+                "У капсулі назву видно у відкритої вкладки. У плаваючій панелі видно лише іконки. В iOS Liquid Glass та Frutiger Aero підписи видно завжди.",
+                "The capsule shows the open tab's label. The floating bar shows icons only. iOS Liquid Glass and Frutiger Aero always show labels.");
+        add("Настройки Frutiger Aero",
+                "Налаштування Frutiger Aero",
+                "Frutiger Aero settings");
+        add("Фон, пузыри, 3D-иконки и сила глянца",
+                "Фон, бульбашки, 3D-іконки та сила глянцю",
+                "Backdrop, bubbles, 3D icons and gloss intensity");
+        add("Фон экрана настроек",
+                "Фон екрана налаштувань",
+                "Settings backdrop");
+        add("Аква-небо",
+                "Аква-небо",
+                "Aqua Sky");
+        add("Изумрудная аврора",
+                "Смарагдова аврора",
+                "Emerald Aurora");
+        add("Глубокий океан",
+                "Глибокий океан",
+                "Deep Ocean");
+        add("Без фона (только стёкла)",
+                "Без фону (лише скло)",
+                "No backdrop (glass only)");
+        add("Мыльные пузыри на фоне",
+                "Мильні бульбашки на фоні",
+                "Soap bubbles on backdrop");
+        add("Глянцевые 3D-иконки",
+                "Глянцеві 3D-іконки",
+                "Glossy 3D icons");
+        add("Сила глянца и бликов",
+                "Сила глянцю та відблисків",
+                "Gloss & highlight intensity");
+        add("Мягкий (55%)",
+                "М'який (55%)",
+                "Soft (55%)");
+        add("Стандарт (85%)",
+                "Стандарт (85%)",
+                "Standard (85%)");
+        add("Максимум (100%)",
+                "Максимум (100%)",
+                "Maximum (100%)");
+        add("Каноническая палитра (тема + акцент + фон)",
+                "Канонічна палітра (тема + акцент + фон)",
+                "Canonical palette (theme + accent + backdrop)");
+        add("Vista Aero (Небо и стекло)",
+                "Vista Aero (Небо і скло)",
+                "Vista Aero (Sky & Glass)");
+        add("Небесно-аква акцент и глубокий стеклянный синий",
+                "Небесно-аква акцент і глибокий скляний синій",
+                "Sky-aqua accent and deep glassy blue");
+        add("Windows 7 Emerald (Аврора)",
+                "Windows 7 Emerald (Аврора)",
+                "Windows 7 Emerald (Aurora)");
+        add("Изумрудно-аква акцент и фон северного сияния",
+                "Смарагдово-аква акцент і фон північного сяйва",
+                "Emerald-aqua accent and aurora backdrop");
+        add("Aqua Classic (MSN 2007)",
+                "Aqua Classic (MSN 2007)",
+                "Aqua Classic (MSN 2007)");
+        add("Кобальтовый аква-акцент и глубокий океан",
+                "Кобальтовий аква-акцент і глибокий океан",
+                "Cobalt-aqua accent and deep ocean");
+        add("Фон экрана настроек и профиля",
+                "Фон екрана налаштувань і профілю",
+                "Settings & profile backdrop");
     }
 }

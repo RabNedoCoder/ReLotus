@@ -70,11 +70,16 @@ final class Panel {
         };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(10), dp(16), dp(14));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(skin.card);
-        background.setCornerRadii(new float[]{dp(32),dp(32),dp(32),dp(32),dp(28),dp(28),dp(28),dp(28)});
-        background.setStroke(dp(1), (skin.text & 0xFFFFFF) | 0x18000000);
-        card.setBackground(background);
+        float[] panelRadii = new float[]{dp(32),dp(32),dp(32),dp(32),dp(28),dp(28),dp(28),dp(28)};
+        if (FrutigerAero.isEnabled()) {
+            card.setBackground(FrutigerAero.glassDrawable(skin.card, panelRadii));
+        } else {
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(skin.card);
+            background.setCornerRadii(panelRadii);
+            background.setStroke(dp(1), (skin.text & 0xFFFFFF) | 0x18000000);
+            card.setBackground(background);
+        }
 
         if (title != null && title.length() > 0) {
             TextView head = new TextView(context);

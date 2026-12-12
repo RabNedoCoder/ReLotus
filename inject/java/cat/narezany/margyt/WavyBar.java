@@ -36,9 +36,10 @@ final class WavyBar extends View {
         this.bar = bar;
         this.track = track;
         this.fill = fill;
-        float line = dp(4);
+        float line = dp(3.5f);
         played.setStyle(Paint.Style.STROKE);
-        played.setStrokeCap(Paint.Cap.BUTT);
+        played.setStrokeCap(Paint.Cap.ROUND);
+        played.setStrokeJoin(Paint.Join.ROUND);
         played.setStrokeWidth(line);
         rest.setStyle(Paint.Style.STROKE);
         rest.setStrokeCap(Paint.Cap.ROUND);
@@ -61,6 +62,12 @@ final class WavyBar extends View {
 
     private float scrub;
     private float finger;
+    private float waveAmp = 1f;
+    private float wavePhase = 0f;
+    private float smoothShown = -1f;
+    private float lastShown = -1f;
+    private long lastMovedAt = 0L;
+    private long lastDrawAt = 0L;
 
     private View host() {
         return overSeekBar() ? bar : MD3Progress.seekBar(this);
@@ -216,9 +223,14 @@ final class WavyBar extends View {
             MD3Progress.lift(getRootView(), at[1] + mid - dp(5f));
         }
 
-        played.setColor(Accent.colour());
-        float left = dp(2);
-        float right = getWidth() - dp(2);
+        ProfileM3.Roles roles = ProfileM3.rolesFor(0xFF000000);
+        int activeColor = roles.primary;
+        int trackColor = (roles.secondary & 0x00FFFFFF) | 0xE6000000;
+        played.setColor(activeColor);
+        rest.setColor(trackColor);
+
+        float left = dp(6);
+        float right = getWidth() - dp(6);
         float shown = progress();
         View seek = host();
         float dragged = scrubOnly && seek != null ? hostProgress(seek) : -1f;
@@ -238,11 +250,45 @@ final class WavyBar extends View {
             return;
         }
 
-        float line = dp(4) + dp(4) * scrub;
+        long now = SystemClock.uptimeMillis();
+        float dt = lastDrawAt == 0L ? 0.016f : Math.max(0.001f, Math.min(0.05f, (now - lastDrawAt) / 1000f));
+        lastDrawAt = now;
+
+        if (lastShown < 0f) {
+            lastShown = shown;
+            lastMovedAt = now;
+        } else if (Math.abs(shown - lastShown) > 0.0001f) {
+            lastShown = shown;
+            lastMovedAt = now;
+        }
+        boolean moving = (now - lastMovedAt) < 600L;
+        int pState = PlayerTools.playingState();
+        boolean playing = overSeekBar() ? moving : (pState >= 0 ? pState == 1 : moving);
+
+        if (scrubbing || smoothShown < 0f || Math.abs(shown - smoothShown) > 0.08f || shown < smoothShown - 0.02f) {
+            smoothShown = shown;
+        } else if (playing) {
+            long dur = !overSeekBar() ? PlayerTools.durationMs() : -1L;
+            if (dur > 500L) {
+                smoothShown = Math.min(1f, smoothShown + (dt * 1000f) / (float) dur);
+                smoothShown += (shown - smoothShown) * Math.min(1f, dt * 6f);
+            } else {
+                smoothShown += (shown - smoothShown) * (1f - (float) Math.exp(-dt * 14f));
+            }
+            smoothShown = Math.max(0f, Math.min(1f, smoothShown));
+        } else {
+            smoothShown += (shown - smoothShown) * Math.min(1f, dt * 16f);
+        }
+
+        float targetAmp = playing ? 1f : 0f;
+        float ease = 1f - (float) Math.exp(-dt * 11f);
+        waveAmp += (targetAmp - waveAmp) * ease;
+        if (Math.abs(waveAmp - targetAmp) < 0.003f) waveAmp = targetAmp;
+
+        float line = dp(3.5f) + dp(2.5f) * scrub;
         played.setStrokeWidth(line);
         rest.setStrokeWidth(line);
-        float x = left + (right - left) * shown;
-        long now = SystemClock.uptimeMillis();
+        float x = left + (right - left) * smoothShown;
 
         float handle = dp(4) * scrub;
         float gap = dp(6) + handle + dp(2) * scrub;
@@ -252,23 +298,32 @@ final class WavyBar extends View {
             float half = dp(12) * scrub;
             Paint thumb = rest;
             int keep = thumb.getColor();
-            thumb.setColor(Accent.colour());
+            thumb.setColor(activeColor);
             canvas.drawLine(x, mid - half, x, mid + half, thumb);
             thumb.setColor(keep);
         }
 
-        if (x > left) {
-            float amplitude = dp(2.5f) + dp(2f) * scrub;
-            float length = dp(24);
-            float phase = (now % 1600L) / 1600f * length;
-            wave.reset();
-            wave.moveTo(left, mid);
-            float end = x - (dp(4) + dp(2)) * scrub;
-            for (float px = left; px <= end; px += dp(1.5f)) {
-                float y = mid + (float) Math.sin((px - left + phase) / length * 2 * Math.PI) * amplitude;
-                wave.lineTo(px, y);
+        float end = x - (dp(4) + dp(2)) * scrub;
+        if (end > left) {
+            float length = dp(28f);
+            wavePhase = (wavePhase + dt * (length / 1.55f) * waveAmp) % length;
+            float amplitude = (dp(2.2f) + dp(1.4f) * scrub) * waveAmp;
+            if (amplitude <= 0.08f) {
+                canvas.drawLine(left, mid, end, mid, played);
+            } else {
+                float step = dp(1.0f);
+                float omega = (float) (2.0 * Math.PI / length);
+                wave.reset();
+                float y0 = mid + (float) Math.sin(wavePhase * omega) * amplitude;
+                wave.moveTo(left, y0);
+                for (float px = left + step; px < end; px += step) {
+                    float y = mid + (float) Math.sin((px - left + wavePhase) * omega) * amplitude;
+                    wave.lineTo(px, y);
+                }
+                float yEnd = mid + (float) Math.sin((end - left + wavePhase) * omega) * amplitude;
+                wave.lineTo(end, yEnd);
+                canvas.drawPath(wave, played);
             }
-            canvas.drawPath(wave, played);
         }
         postInvalidateOnAnimation();
     }

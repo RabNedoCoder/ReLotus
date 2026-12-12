@@ -64,6 +64,37 @@ final class Skin {
      * the row measured is kept instead, and used again here.
      */
     static Skin remembered(Context context) {
+        try {
+            SharedPreferences prefs =
+                    context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE);
+            int margin = prefs.getInt("skin_margin", Math.round(
+                    16 * context.getResources().getDisplayMetrics().density));
+            int radius = prefs.getInt("skin_radius", Math.round(
+                    12 * context.getResources().getDisplayMetrics().density));
+            if (Themes.isMaterial() && Monet.available()) {
+                boolean dark = Themes.isDark();
+                Monet.Scheme m = Monet.scheme(dark);
+                if (m != null) {
+                    return new Skin(
+                            dark ? m.surface : m.surfaceLow,
+                            dark ? m.surfaceContainer : m.surfaceLowest,
+                            m.onSurface,
+                            margin,
+                            radius,
+                            true);
+                }
+            }
+            if (prefs.contains("skin_card")) {
+                return new Skin(
+                        prefs.getInt("skin_page", 0xFF000000),
+                        prefs.getInt("skin_card", 0xFF1C1C1E),
+                        prefs.getInt("skin_text", 0xFFFFFFFF),
+                        margin,
+                        radius,
+                        true);
+            }
+        } catch (Throwable ignored) {
+        }
         return fallback(context);
     }
 

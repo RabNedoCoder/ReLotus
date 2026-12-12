@@ -127,14 +127,15 @@ public final class AvatarShape {
                     float from = start + (sweep < 0 ? sweep : 0) + 90f;
                     from = ((from % 360f) + 360f) % 360f / 360f * length;
                     float span = Math.min(Math.abs(sweep), 360f) / 360f * length;
-                    PART.rewind();
+                    Path seg = new Path();
                     if (from + span <= length) {
-                        measure.getSegment(from, from + span, PART, true);
+                        measure.getSegment(from, from + span, seg, true);
                     } else {
-                        measure.getSegment(from, length, PART, true);
-                        measure.getSegment(0, from + span - length, PART, true);
+                        measure.getSegment(from, length, seg, true);
+                        measure.getSegment(0, from + span - length, seg, true);
                     }
-                    canvas.drawPath(PART, paint);
+                    seg.rLineTo(0f, 0f);
+                    canvas.drawPath(seg, paint);
                     return;
                 }
             } catch (Throwable error) {

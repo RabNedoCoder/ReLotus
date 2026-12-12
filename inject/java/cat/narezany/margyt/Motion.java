@@ -15,10 +15,13 @@ final class Motion {
         touch(view);
         android.graphics.drawable.Drawable base = view.getBackground();
         if (base instanceof android.graphics.drawable.RippleDrawable) return;
+        android.graphics.drawable.Drawable mask = (base instanceof android.graphics.drawable.GradientDrawable)
+                ? null
+                : new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE);
         if (base == null) base = new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT);
         view.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf((Accent.colour() & 0xFFFFFF) | 0x22000000),
-                base, new android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE)));
+                android.content.res.ColorStateList.valueOf(((Monet.available() ? ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF).primary : Accent.colour()) & 0xFFFFFF) | 0x2E000000),
+                base, mask));
     }
 
     /** Non-consuming feedback: scrolling cancels it, and the original click still runs. */

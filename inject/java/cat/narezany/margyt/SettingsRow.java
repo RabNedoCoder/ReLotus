@@ -40,7 +40,7 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
 
     // setTag(int, ...) refuses a key that does not look like a resource id:
     // the top byte has to be 2 or more. This one spells "Marg".
-    private static final int TAG = 0x4D617267;
+    static final int TAG = 0x4D617267;
 
     // ------------------------------------------------------- the lifecycle
 
@@ -58,6 +58,7 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         Screen.at(activity);
         Themes.watch(activity);
         PinkButtons.watch(activity);
+        TikTokSettingsM3.watch(activity);
         if (!Version.LITE) {
             SocialLibrary.refresh(null);
             Updater.resumed(activity);
@@ -86,6 +87,34 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         decor.setTag(TAG, Boolean.TRUE);
 
         decor.getViewTreeObserver().addOnGlobalLayoutListener(new Injector(activity));
+        if (FrutigerAero.isEnabled()) {
+            attachAeroOverlay(activity);
+        }
+    }
+
+    private static final int AERO_OVERLAY_TAG = 0x4D617270;
+
+    private static void attachAeroOverlay(Activity activity) {
+        try {
+            ViewGroup content = (ViewGroup) activity.getWindow()
+                    .getDecorView().findViewById(android.R.id.content);
+            if (content == null || content.getTag(AERO_OVERLAY_TAG) != null) return;
+            content.setTag(AERO_OVERLAY_TAG, Boolean.TRUE);
+            Skin skin = Skin.of(content);
+            if (FrutigerAero.backdropStyle() != FrutigerAero.BACKDROP_NONE) {
+                content.setBackground(FrutigerAero.backdropDrawable(skin.page, Accent.colour(), skin.dark()));
+            }
+            View overlay = new View(activity);
+            overlay.setClickable(false);
+            overlay.setFocusable(false);
+            overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            overlay.setBackground(FrutigerAero.atmosphereOverlayDrawable(Accent.colour(), skin.dark()));
+            content.addView(overlay, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT));
+        } catch (Throwable error) {
+            Diary.note("aero settings overlay failed: " + error);
+        }
     }
 
     /**
@@ -312,10 +341,14 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
 
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(skin.card);
-        background.setCornerRadius(skin.radius);
-        row.setBackground(background);
+        if (FrutigerAero.isEnabled()) {
+            row.setBackground(FrutigerAero.glassDrawable(skin.card, skin.radius));
+        } else {
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(skin.card);
+            background.setCornerRadius(skin.radius);
+            row.setBackground(background);
+        }
 
         ImageView glyph = new ImageView(activity);
         Bitmap emblem = Launcher.preview(Launcher.DEFAULT);

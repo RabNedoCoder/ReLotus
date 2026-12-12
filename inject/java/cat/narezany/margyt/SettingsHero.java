@@ -43,12 +43,13 @@ final class SettingsHero {
     /** The card. `update` runs when the chip that says there is an update is touched. */
     static View create(Context context, Runnable update) {
         final float unit = context.getResources().getDisplayMetrics().density;
-        final int primary = SettingsHome.card(Accent.colour() | 0xFF000000);
-        final int on = SettingsHome.readableOn(primary);
-        // the cookie: the primary turned a little toward what is written on it
-        final int light = NavBar.mix(primary, on, 0.12f);
-        final int container = NavBar.mix(primary, 0xFFFFFFFF, 0.72f);
-        final int onContainer = NavBar.readable(NavBar.mix(primary, 0xFF000000, 0.65f), container, 0xFF000000, 4.5f);
+        final ProfileM3.Roles roles = ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF);
+        final int primary = roles.primaryContainer;
+        final int on = roles.onPrimaryContainer;
+        // the cookie: a gentle tonal shift inside the hero container
+        final int light = NavBar.mix(primary, roles.primary, 0.24f);
+        final int container = roles.primary;
+        final int onContainer = roles.onPrimary;
 
         FrameLayout card = new FrameLayout(context);
         GradientDrawable fill = new GradientDrawable();

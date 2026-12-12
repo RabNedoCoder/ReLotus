@@ -55,12 +55,32 @@ class Icon:
         if not self.apk.has(path):
             self.log.append("  %s: named by the table, missing from the apk" % path)
             return
+        if layer in ("foreground", "monochrome") and (path.endswith(".png") or path.endswith(".webp")):
+            self._replace_raster_with_vector(path, value, layer)
+            return
         if path.endswith(".png"):
             self._replace_png(path, layer)
         elif path.endswith(".xml"):
             self._replace_xml(path, value, layer)
         else:
             self.log.append("  %s: not a drawable this build knows" % path)
+
+    def _replace_raster_with_vector(self, path: str, value: Value, layer: str) -> None:
+        """Swap a raster foreground/monochrome drawable for a crisp vector XML from relotus_logo.svg."""
+        if path.endswith(".png"):
+            xml_path = path[:-4] + ".xml"
+        elif path.endswith(".webp"):
+            xml_path = path[:-5] + "_.xml"
+        else:
+            return
+        vec = vector.build(artwork.VIEWPORT, artwork.GLYPH)
+        if self.apk.has(xml_path):
+            self.apk.replace(xml_path, vec)
+        else:
+            self.apk.add(xml_path, vec)
+        if self.arsc.file_path(value) != xml_path:
+            self.arsc.replace_string(value.data, xml_path)
+        self.log.append("  %s -> %s: vector (%s, SVG)" % (path, xml_path, layer))
 
     def _replace_png(self, path: str, layer: Optional[str]) -> None:
         width, height = png.size_of(self.apk.read(path))
@@ -85,6 +105,7 @@ class Icon:
         paths = {
             "background": artwork.BACKGROUND,
             "foreground": artwork.GLYPH,
+            "monochrome": artwork.GLYPH,
             None: artwork.COMBINED,
         }[layer]
         self.apk.replace(path, vector.build(artwork.VIEWPORT, paths))
@@ -93,7 +114,7 @@ class Icon:
     def _replace_adaptive(self, path: str, axml: Axml) -> None:
         self.log.append("  %s: adaptive icon, following its layers" % path)
         foreground = None
-        for layer in ("background", "foreground"):
+        for layer in ("background", "foreground", "monochrome"):
             for node in axml.elements(layer):
                 attr = axml.attr(node, "drawable")
                 if attr is None:

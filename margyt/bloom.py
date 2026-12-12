@@ -102,10 +102,9 @@ def foreground() -> bytes:
     return _vector([(PETAL, "M 0 0 Z")])
 
 def mark() -> bytes:
-    """The flower alone, for the themed (monochrome) icon the launcher tints."""
-    # the soft shapes of the picture too, at a fraction of the strength, so the tinted icon
-    # keeps them behind the flower
-    return _vector([(SHAPES, bloom_paths.BLOBS), (PETAL, bloom_paths.MARK)])
+    """Re:lotus crisp SVG vector glyph for the themed (monochrome) icon."""
+    from . import artwork
+    return _vector([(0xFF000000, path) for _c, path in artwork.GLYPH])
 
 def adaptive() -> bytes:
 

@@ -51,6 +51,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
         if (!Version.LITE) {
             TabBadges.attach(activity);
             NavBar.attach(activity);
+            MinimalFeed.attach(activity);
             Md3.attach(activity);
             DepFloat.attach(activity);
             ChatFolders.attach(activity);

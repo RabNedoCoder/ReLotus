@@ -60,6 +60,32 @@ REPOST_CLASS="Lcom/ss/android/ugc/aweme/upvote/detail/videorepost/VideoRepostAss
 AVATAR_CLASS="Lcom/ss/android/ugc/aweme/feed/assem/avatar/FeedAvatarDefaultAssem;"
 PROFILE_CONTAINER="Lcom/ss/android/ugc/profile/platform/base/component/BaseContainerComponent;"
 MESSAGE_CLASSES=("Lcom/ss/android/ugc/aweme/im/sdk/chat/messagelist/skeleton/cell/IMSkeletonLayoutReusedUISlotAssem;","Lcom/ss/android/ugc/aweme/im/sdk/chat/messagelist/skeleton/cell/SkeletonLayoutReusedUISlotAssem;")
+TUX_SHEET_CLASS="Lcom/bytedance/tux/sheet/sheet/TuxSheet;"
+IM_BUBBLE_UTILS_CLASS="Lcom/ss/android/ugc/aweme/im/ui/gradient/IMMessageBubbleUtils;"
+APPLOG_UTILS_CLASS="Lcom/ss/android/common/lib/AppLogNewUtils;"
+APPLOG_SS_CLASS="Lcom/ss/android/common/applog/AppLog;"
+APPLOG_BD_CLASS="Lcom/bytedance/applog/AppLog;"
+IES_APPLOGGER_CLASS="Lcom/bytedance/ies/common/IESAppLogger;"
+APM_MONITOR_TOOL_CLASS="Lcom/bytedance/apm/agent/monitor/MonitorTool;"
+APM_AGENT_IMPL_CLASS="Lcom/bytedance/apm/impl/ApmAgentServiceImpl;"
+APPLOG_COLLECTOR_CLASS="Lcom/bytedance/applog/collector/Collector;"
+SCREENSHOT_SERVICE_CLASS="Lcom/ss/android/ugc/aweme/screenshot/ScreenShotService;"
+SCREENSHOT_TASK_CLASS="Lcom/ss/android/ugc/aweme/legoImpl/task/ScreenShotTask;"
+SCREENSHOT_FEEDBACK_TASK_CLASS="Lcom/ss/android/ugc/aweme/legoImpl/task/ScreenShotFeedbackTask;"
+SCREENSHOT_SHARE_TASK_CLASS="Lcom/ss/android/ugc/aweme/im/sharepanel/impl/screenshotshare/InternalShareScreenshotTask;"
+SCREENSHOT_FEEDBACK_SERVICE_CLASS="Lcom/ss/android/ugc/aweme/feedback/screenshot/ScreenShotFeedbackService;"
+SCREENSHOT_MONITOR_CORO_CLASS="LX/0V42;"
+SCREENSHOT_IMG_OBSERVER_CLASS="LX/0V4B;"
+SCREENSHOT_VID_OBSERVER_CLASS="LX/0V49;"
+SCREENSHOT_ALT_OBSERVER_CLASS="LX/1JAL;"
+TELEMETRY_CLASSES=(
+    APPLOG_UTILS_CLASS,APPLOG_SS_CLASS,APPLOG_BD_CLASS,IES_APPLOGGER_CLASS,
+    APM_MONITOR_TOOL_CLASS,APM_AGENT_IMPL_CLASS,APPLOG_COLLECTOR_CLASS,
+    SCREENSHOT_SERVICE_CLASS,SCREENSHOT_TASK_CLASS,SCREENSHOT_FEEDBACK_TASK_CLASS,
+    SCREENSHOT_SHARE_TASK_CLASS,SCREENSHOT_FEEDBACK_SERVICE_CLASS,
+    SCREENSHOT_MONITOR_CORO_CLASS,SCREENSHOT_IMG_OBSERVER_CLASS,
+    SCREENSHOT_VID_OBSERVER_CLASS,SCREENSHOT_ALT_OBSERVER_CLASS,
+)
 PUSH_GUIDE="Lcom/ss/android/ugc/aweme/unifiedauth/push/UniAuthGuidePopupServiceImpl;"
 FRIENDS_RESPONSE="Lcom/ss/android/ugc/aweme/relation/model/FriendsListResponse;"
 COMMENT_IMAGE = "Lcom/ss/android/ugc/aweme/comment/model/CommentImageStruct;"
@@ -1077,6 +1103,141 @@ def rewrite_anchored(root: str) -> Dict[str, int]:
                     return body
                 message_pattern=(r"(?ms)^\.method public du\(LX/0Ll6;\)V.*?^\.end method" if MESSAGE_CLASSES[0] in declaration else r"(?ms)^\.method public final d2\(Ljava/lang/Object;\)V.*?^\.end method")
                 text=re.sub(message_pattern,message_bind,text)
+            if TUX_SHEET_CLASS in declaration:
+                add_exit(r"(?ms)^\.method public final onActivityCreated\(Landroid/os/Bundle;\)V.*?^\.end method","    invoke-static/range {p0 .. p0}, Lcat/narezany/margyt/TikTokSettingsM3;->onTuxSheet(Ljava/lang/Object;)V\n","native tux sheet")
+            if IM_BUBBLE_UTILS_CLASS in declaration:
+                if "ChatM3;->onBubbleView" not in text:
+                    text, hits = re.subn(
+                        r"(?m)^([ \t]*invoke-virtual \{([vp]\d+), [vp]\d+\}, Landroid/view/View;->setBackground\(Landroid/graphics/drawable/Drawable;\)V)",
+                        r"\1\n    invoke-static/range {\2 .. \2}, Lcat/narezany/margyt/ChatM3;->onBubbleView(Landroid/view/View;)V",
+                        text,
+                    )
+                    if hits:
+                        counts["native im bubble"] = counts.get("native im bubble", 0) + hits
+                if "ChatM3;->ownsBubbles()Z" not in text:
+                    def kill_agsl(match):
+                        body = match.group(0)
+                        hook = (
+                            "\n    invoke-static {}, Lcat/narezany/margyt/ChatM3;->ownsBubbles()Z"
+                            "\n    move-result v0"
+                            "\n    if-eqz v0, :margyt_agsl_pass"
+                            "\n    invoke-static/range {p1 .. p1}, Lcat/narezany/margyt/ChatM3;->onBubbleView(Landroid/view/View;)V"
+                            "\n    return-void"
+                            "\n    :margyt_agsl_pass"
+                        )
+                        changed, h = re.subn(r"(?m)^    \.registers \d+", lambda m: m.group(0) + hook, body, count=1)
+                        if h:
+                            counts["native im bubble agsl off"] = counts.get("native im bubble agsl off", 0) + 1
+                        return changed
+                    text = re.sub(r"(?ms)^\.method public final LIZIZ\(Landroid/view/View;DDII\)V.*?^\.end method", kill_agsl, text)
+            def block_void_method(pattern, label):
+                nonlocal text
+                def patch_tele(match):
+                    body = match.group(0)
+                    if "Telemetry;->block()Z" in body:
+                        return body
+                    def inject_guard(rm):
+                        n = int(rm.group(1))
+                        new_n = n + 1 if n < 16 else n
+                        return (
+                            f"    .registers {new_n}\n"
+                            "    invoke-static {}, Lcat/narezany/margyt/Telemetry;->block()Z\n"
+                            "    move-result v0\n"
+                            "    if-eqz v0, :margyt_tele_pass\n"
+                            "    return-void\n"
+                            "    :margyt_tele_pass"
+                        )
+                    changed, hits = re.subn(r"(?m)^    \.registers (\d+)", inject_guard, body, count=1)
+                    if hits:
+                        counts[label] = counts.get(label, 0) + 1
+                    return changed
+                text = re.sub(pattern, patch_tele, text)
+            def block_bool_false_method(pattern, label):
+                nonlocal text
+                def patch_tele_bool(match):
+                    body = match.group(0)
+                    if "Telemetry;->block()Z" in body:
+                        return body
+                    def inject_guard(rm):
+                        n = int(rm.group(1))
+                        new_n = n + 1 if n < 16 else n
+                        return (
+                            f"    .registers {new_n}\n"
+                            "    invoke-static {}, Lcat/narezany/margyt/Telemetry;->block()Z\n"
+                            "    move-result v0\n"
+                            "    if-eqz v0, :margyt_tele_pass\n"
+                            "    const/4 v0, 0x0\n"
+                            "    return v0\n"
+                            "    :margyt_tele_pass"
+                        )
+                    changed, hits = re.subn(r"(?m)^    \.registers (\d+)", inject_guard, body, count=1)
+                    if hits:
+                        counts[label] = counts.get(label, 0) + 1
+                    return changed
+                text = re.sub(pattern, patch_tele_bool, text)
+            if APPLOG_UTILS_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public static (?:onEventV3|LJ|LJFF|LJI)\([^\n]*\)V.*?^\.end method", "telemetry applog")
+            if APPLOG_SS_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public static (?:onEvent|onEventInternal|recordMiscLog|com_ss_android_common_applog_AppLog__onEvent\$___twin___|com_ss_android_common_applog_AppLog_[^\n]*_onEvent)\([^\n]*\)V.*?^\.end method", "telemetry ss applog")
+            if APPLOG_BD_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public static (?:onEvent|onEventV3|onEventV3WithView|onInternalEventV3|onMiscEvent|monitorCount|monitorError)\([^\n]*\)V.*?^\.end method", "telemetry bd applog")
+            if IES_APPLOGGER_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public appLogOnEvent\([^\n]*\)V.*?^\.end method", "telemetry ies applogger")
+            if APM_MONITOR_TOOL_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public static (?:monitor\w+|reportTraceTime)\([^\n]*\)V.*?^\.end method", "telemetry apm monitor")
+            if APM_AGENT_IMPL_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public (?:monitor\w+|reportLegacyMonitorLog)\([^\n]*\)V.*?^\.end method", "telemetry apm agent")
+            if APPLOG_COLLECTOR_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public (?:static LIZ|final onReceive)\([^\n]*\)V.*?^\.end method", "telemetry collector")
+            if SCREENSHOT_SERVICE_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public final (?:LIZ|LIZJ|LIZLLL)\([^\n]*\)V.*?^\.end method", "telemetry screenshot service")
+            if any(c in declaration for c in (SCREENSHOT_TASK_CLASS, SCREENSHOT_FEEDBACK_TASK_CLASS, SCREENSHOT_SHARE_TASK_CLASS)):
+                block_void_method(r"(?ms)^\.method public final run\(Landroid/content/Context;\)V.*?^\.end method", "telemetry screenshot tasks")
+            if SCREENSHOT_FEEDBACK_SERVICE_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public (?:init|startUploadScreenShotFeedback|sendShareFeedbackEvent)\([^\n]*\)V.*?^\.end method", "telemetry screenshot feedback")
+                block_bool_false_method(r"(?ms)^\.method public (?:onShot|isFeedbackEnable|tryShowScreenShotFloatingView)\([^\n]*\)Z.*?^\.end method", "telemetry screenshot feedback")
+            if any(c in declaration for c in (SCREENSHOT_IMG_OBSERVER_CLASS, SCREENSHOT_VID_OBSERVER_CLASS)):
+                block_void_method(r"(?ms)^\.method public final declared-synchronized LIZIZ\(\)V.*?^\.end method", "telemetry screenshot observer")
+            if SCREENSHOT_ALT_OBSERVER_CLASS in declaration:
+                block_void_method(r"(?ms)^\.method public final LIZIZ\(Landroid/app/Activity;\)V.*?^\.end method", "telemetry screenshot observer")
+            if SCREENSHOT_MONITOR_CORO_CLASS in declaration:
+                def patch_coro(match):
+                    body = match.group(0)
+                    if "Telemetry;->block()Z" in body:
+                        return body
+                    def inject_guard(rm):
+                        n = int(rm.group(1))
+                        new_n = n + 1 if n < 16 else n
+                        return (
+                            f"    .registers {new_n}\n"
+                            "    invoke-static {}, Lcat/narezany/margyt/Telemetry;->block()Z\n"
+                            "    move-result v0\n"
+                            "    if-eqz v0, :margyt_tele_pass\n"
+                            "    sget-object v0, Lkotlin/Unit;->LIZ:Lkotlin/Unit;\n"
+                            "    return-object v0\n"
+                            "    :margyt_tele_pass"
+                        )
+                    changed, hits = re.subn(r"(?m)^    \.registers (\d+)", inject_guard, body, count=1)
+                    if hits:
+                        counts["telemetry screenshot observer"] = counts.get("telemetry screenshot observer", 0) + 1
+                    return changed
+                text = re.sub(r"(?ms)^\.method public final invokeSuspend\(Ljava/lang/Object;\)Ljava/lang/Object;.*?^\.end method", patch_coro, text)
+            if "registerScreenCaptureCallback(" in text:
+                text, reg_hits = re.subn(
+                    r"invoke-virtual \{([^}]+)\}, Landroid/app/Activity;->registerScreenCaptureCallback\(Ljava/util/concurrent/Executor;Landroid/app/Activity\$ScreenCaptureCallback;\)V",
+                    r"invoke-static {\1}, Lcat/narezany/margyt/Telemetry;->onRegisterScreenCaptureCallback(Landroid/app/Activity;Ljava/util/concurrent/Executor;Ljava/lang/Object;)V",
+                    text,
+                )
+                if reg_hits:
+                    counts["telemetry screen capture callback"] = counts.get("telemetry screen capture callback", 0) + reg_hits
+            if "unregisterScreenCaptureCallback(" in text:
+                text, unreg_hits = re.subn(
+                    r"invoke-virtual \{([^}]+)\}, Landroid/app/Activity;->unregisterScreenCaptureCallback\(Landroid/app/Activity\$ScreenCaptureCallback;\)V",
+                    r"invoke-static {\1}, Lcat/narezany/margyt/Telemetry;->onUnregisterScreenCaptureCallback(Landroid/app/Activity;Ljava/lang/Object;)V",
+                    text,
+                )
+                if unreg_hits:
+                    counts["telemetry screen capture callback"] = counts.get("telemetry screen capture callback", 0) + unreg_hits
             if PUSH_GUIDE in declaration:
                 def push_guide(match):
                     body=match.group(0)
@@ -1651,6 +1812,193 @@ def rewrite_settings_row(root: str, dex: Optional[bytes] = None) -> Dict[str, in
     return counts
 
 
+
+SETTINGS_M3_CLASS = "Lcat/narezany/margyt/TikTokSettingsM3;"
+SETTINGS_M3_LABEL = "native compose settings m3"
+SETTINGS_CELL_BODY = "LX/0LNL;"
+SETTINGS_CELL_HOST = "LX/0LNX;"
+SETTINGS_PRESS_INDICATION = "LX/0LWG;"
+
+
+def rewrite_compose_settings_m3(root: str, dex: Optional[bytes] = None) -> Dict[str, int]:
+    """Upgrade TikTok's Jetpack Compose Settings screen (SettingContainerActivity) to MD3 Expressive:
+    - 22dp outer / 6dp inner segmented card corners + 1.5dp outer vertical gap (3dp between rows)
+    - Monet surfaceContainer card background
+    - 38dp pastel circular icon badges with deep dark icon ink
+    - Monet primary section headers
+    """
+    counts: Dict[str, int] = {}
+    if dex is None or defines(dex, SETTINGS_CELL_BODY):
+        path = _class_file(root, SETTINGS_CELL_BODY)
+        if path:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            patched = 0
+            # 1) MD3 Expressive segmented corners (22dp outer / 6dp inner)
+            corner_target = "    invoke-static {v8, v8, v7, v7, v0}, LX/0LT6;->LIZIZ(FFFFLX/0Lx7;)LX/0LWG;\n"
+            if "composeCornerDp(F)F" in text:
+                patched += 1
+            elif text.count(corner_target) == 1:
+                text = text.replace(
+                    corner_target,
+                    "    invoke-static {v8}, %s->composeCornerDp(F)F\n\n"
+                    "    move-result v8\n\n"
+                    "    invoke-static {v7}, %s->composeCornerDp(F)F\n\n"
+                    "    move-result v7\n\n" % (SETTINGS_M3_CLASS, SETTINGS_M3_CLASS)
+                    + corner_target,
+                    1,
+                )
+                patched += 1
+
+            # 2) Monet surfaceContainer card color + 1.5dp outer vertical gap BEFORE clickable/toggleable & background()
+            if "composeCardOuterModifier(" in text:
+                patched += 1
+            else:
+                m_color = re.search(
+                    r"    invoke-interface \{v4, v0\}, LX/0LNO;->LJIIJJI\(LX/0Lx7;\)J\n(?:[ \t]*\n|[ \t]*\.line \d+\n)*    move-result-wide v4\n",
+                    text,
+                )
+                m_outer = re.search(
+                    r"    invoke-static \{v9, v1, v13\}, LX/0M8x;->LIZIZ\(LX/0M8X;ZLkotlin/jvm/functions/Function1;\)LX/0M8X;\n(?:[ \t]*\n|[ \t]*\.line \d+\n)*    move-result-object v1\n",
+                    text,
+                )
+                if m_color and m_outer:
+                    text = text.replace(
+                        m_color.group(0),
+                        m_color.group(0)
+                        + "\n    invoke-static {v4, v5}, %s->composeCardColor(J)J\n\n"
+                        "    move-result-wide v4\n" % SETTINGS_M3_CLASS,
+                        1,
+                    )
+                    m_outer = re.search(
+                        r"    invoke-static \{v9, v1, v13\}, LX/0M8x;->LIZIZ\(LX/0M8X;ZLkotlin/jvm/functions/Function1;\)LX/0M8X;\n(?:[ \t]*\n|[ \t]*\.line \d+\n)*    move-result-object v1\n",
+                        text,
+                    )
+                    if m_outer:
+                        text = text.replace(
+                            m_outer.group(0),
+                            m_outer.group(0)
+                            + "\n    invoke-static {v1}, %s->composeCardOuterModifier(Ljava/lang/Object;)Ljava/lang/Object;\n\n"
+                            "    move-result-object v1\n\n"
+                            "    check-cast v1, LX/0M8X;\n" % SETTINGS_M3_CLASS,
+                            1,
+                        )
+                        patched += 1
+
+            # 3) 38dp pastel circular icon badge + deep dark ink
+            icon_target = "    invoke-static/range {v23 .. v30}, LX/0LFJ;->LIZ(LX/0LVq;Ljava/lang/String;LX/0M8X;JLX/0Lx7;II)V\n"
+            if "composeIconModifier(" in text:
+                patched += 1
+            elif text.count(icon_target) == 1:
+                text = text.replace(
+                    icon_target,
+                    "    move-object/from16 v8, v25\n\n"
+                    "    move-object/from16 v11, v43\n\n"
+                    "    invoke-static {v8, v11}, %s->composeIconModifier(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;\n\n"
+                    "    move-result-object v8\n\n"
+                    "    check-cast v8, LX/0M8X;\n\n"
+                    "    move-object/from16 v25, v8\n\n"
+                    "    invoke-static {v15, v11}, %s->composeIconTint(Ljava/lang/Object;Ljava/lang/Object;)J\n\n"
+                    "    move-result-wide v26\n\n" % (SETTINGS_M3_CLASS, SETTINGS_M3_CLASS)
+                    + icon_target,
+                    1,
+                )
+                patched += 1
+
+            # 4) Vertically center the 38dp icon badge with the row text (Alignment.Top -> Alignment.CenterVertically)
+            align_old = "    sget-object v7, LX/0L70;->LJIIJ:LX/0L4z;\n"
+            align_new = "    sget-object v7, LX/0L70;->LJIIJJI:LX/0L4z;\n"
+            if align_old in text:
+                text = text.replace(align_old, align_new, 1)
+                patched += 1
+            elif align_new in text:
+                patched += 1
+
+            # 5) Hide TikTok's 0.5dp bottom divider line (LX/1Mc0;->Z2:J) inside modular Compose cards
+            div_old = "    if-eqz v20, :cond_705\n\n    .line 33556184\n    .line 33556185\n    const-wide/high16 v4, 0x3fe0000000000000L\n"
+            div_re = re.search(
+                r"    if-eqz v20, :cond_705\n(?:[ \t]*\n|[ \t]*\.line \d+\n)*    const-wide/high16 v4, 0x3fe0000000000000L",
+                text,
+            )
+            if "    goto :cond_705\n" in text:
+                patched += 1
+            elif div_re:
+                text = text.replace(
+                    "    if-eqz v20, :cond_705\n",
+                    "    goto :cond_705\n",
+                    1,
+                )
+                patched += 1
+
+            if patched > 0:
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                counts[SETTINGS_M3_LABEL] = counts.get(SETTINGS_M3_LABEL, 0) + patched
+
+    if dex is None or defines(dex, SETTINGS_PRESS_INDICATION):
+        path = _class_file(root, SETTINGS_PRESS_INDICATION)
+        if path:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            if "composePressColor(J)J" in text:
+                counts[SETTINGS_M3_LABEL] = counts.get(SETTINGS_M3_LABEL, 0) + 1
+            else:
+                press_anchor = "    iput-wide p1, p0, LX/0LWG;->LIZ:J\n"
+                if text.count(press_anchor) == 1:
+                    text = text.replace(
+                        press_anchor,
+                        "    invoke-static {p1, p2}, %s->composePressColor(J)J\n\n"
+                        "    move-result-wide p1\n\n" % SETTINGS_M3_CLASS
+                        + press_anchor,
+                        1,
+                    )
+                    with open(path, "w", encoding="utf-8") as handle:
+                        handle.write(text)
+                    counts[SETTINGS_M3_LABEL] = counts.get(SETTINGS_M3_LABEL, 0) + 1
+
+    if dex is None or defines(dex, SETTINGS_CELL_HOST):
+        path = _class_file(root, SETTINGS_CELL_HOST)
+        if path:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            hdr_patched = 0
+            # LJI() section header color (:goto_6d, v9/v10)
+            m_hdr1 = re.search(
+                r"(    iget-wide v9, v3, LX/1Mc0;->d4:J\n(?:[ \t]*\n|[ \t]*\.line \d+\n)*    :goto_6d\n)",
+                text,
+            )
+            if m_hdr1:
+                if "invoke-static {v9, v10}, %s->composeHeaderColor(J)J" % SETTINGS_M3_CLASS not in text:
+                    text = text.replace(
+                        m_hdr1.group(0),
+                        m_hdr1.group(0)
+                        + "\n    invoke-static {v9, v10}, %s->composeHeaderColor(J)J\n\n"
+                        "    move-result-wide v9\n" % SETTINGS_M3_CLASS,
+                        1,
+                    )
+                hdr_patched += 1
+            # LJ() section header color (:goto_17a, v14/v15 — used by SettingContainerActivity)
+            m_hdr2 = re.search(
+                r"(    iget-wide v14, v1, LX/1Mc0;->d4:J\n(?:[ \t]*\n|[ \t]*\.line \d+\n|    const/4 v4, 0x0\n)*    :goto_17a\n)",
+                text,
+            )
+            if m_hdr2:
+                if "invoke-static {v14, v15}, %s->composeHeaderColor(J)J" % SETTINGS_M3_CLASS not in text:
+                    text = text.replace(
+                        m_hdr2.group(0),
+                        m_hdr2.group(0)
+                        + "\n    invoke-static {v14, v15}, %s->composeHeaderColor(J)J\n\n"
+                        "    move-result-wide v14\n" % SETTINGS_M3_CLASS,
+                        1,
+                    )
+                hdr_patched += 1
+            if hdr_patched > 0:
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                counts[SETTINGS_M3_LABEL] = counts.get(SETTINGS_M3_LABEL, 0) + hdr_patched
+    return counts
+
+
 def carries_an_anchor(dex: bytes) -> bool:
     return (any(anchor.encode() in dex for anchor, *_rest in ANCHORED_SOURCES)
             or FEED_ITEM_LIST.encode() in dex
@@ -1673,7 +2021,8 @@ def carries_an_anchor(dex: bytes) -> bool:
             or b"Lcom/ss/android/ugc/aweme/feed/assem/videoauthorinfo/VideoAuthorInfoRelationAssem;" in dex
             or any(owner.encode() in dex for owner in RAIL_CLASSES)
             or PLAYER_CONTROLLER.encode() in dex
-            or any(owner.encode() in dex for owner in (REPOST_CLASS,AVATAR_CLASS,PROFILE_CONTAINER,PUSH_GUIDE)+MESSAGE_CLASSES)
+            or any(owner.encode() in dex for owner in (REPOST_CLASS,AVATAR_CLASS,PROFILE_CONTAINER,PUSH_GUIDE,TUX_SHEET_CLASS,IM_BUBBLE_UTILS_CLASS)+MESSAGE_CLASSES+TELEMETRY_CLASSES)
+            or b"registerScreenCaptureCallback" in dex or b"unregisterScreenCaptureCallback" in dex
             or SPEED_TOUCH_CLASS.encode() in dex or SPEED_EDGE_CLASS.encode() in dex)
 
 
@@ -2183,7 +2532,7 @@ def rewrite_targets() -> List[str]:
     out.append(COMMENTS+"->bindCell(Ljava/lang/Object;)V")
     out.append(RAIL+"->bindNative(Ljava/lang/Object;)V")
     out.append("Lcat/narezany/margyt/PlayerTools;->resumed(Ljava/lang/Object;Ljava/lang/String;)V")
-    out.extend(["Lcat/narezany/margyt/Repost;->bind(Ljava/lang/Object;)V","Lcat/narezany/margyt/Repost;->anchor(Ljava/lang/Object;)V","Lcat/narezany/margyt/ProfileLayout;->bind(Ljava/lang/Object;Landroid/view/View;)V","Lcat/narezany/margyt/MessageTimes;->before(Ljava/lang/Object;)V","Lcat/narezany/margyt/MessageTimes;->bind(Ljava/lang/Object;Ljava/lang/Object;)V","Lcat/narezany/margyt/ModNotifications;->noPrompts()Z"])
+    out.extend(["Lcat/narezany/margyt/Repost;->bind(Ljava/lang/Object;)V","Lcat/narezany/margyt/Repost;->anchor(Ljava/lang/Object;)V","Lcat/narezany/margyt/ProfileLayout;->bind(Ljava/lang/Object;Landroid/view/View;)V","Lcat/narezany/margyt/MessageTimes;->before(Ljava/lang/Object;)V","Lcat/narezany/margyt/MessageTimes;->bind(Ljava/lang/Object;Ljava/lang/Object;)V","Lcat/narezany/margyt/ModNotifications;->noPrompts()Z","Lcat/narezany/margyt/TikTokSettingsM3;->onTuxSheet(Ljava/lang/Object;)V","Lcat/narezany/margyt/TikTokSettingsM3;->composePressColor(J)J","Lcat/narezany/margyt/ChatM3;->onBubbleView(Landroid/view/View;)V"])
     out.extend("%s->%s(Ljava/lang/String;)%s" % (FLAGS, method, boxed)
                for method, boxed, _unbox, _wide in FLAG_ANSWERS.values())
     out.append(HDR_QUESTION)
@@ -2356,6 +2705,7 @@ def rewrite_everything(root: str, literals: Optional[Dict[str, str]] = None,
     counts.update(rewrite_flag_reader(root, dex))
     counts.update(rewrite_hdr_switch(root, dex))
     counts.update(rewrite_settings_row(root, dex))
+    counts.update(rewrite_compose_settings_m3(root, dex))
     counts.update(rewrite_starts(root, dex))
     counts.update(rewrite_lite_menu(root, dex))
     counts.update(rewrite_lite_drops(root, dex))
