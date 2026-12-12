@@ -1,0 +1,197 @@
+name: Build Re:lotus
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'LICENSE'
+      - 'docs/**'
+      - 'version.json'
+  schedule:
+    # Check daily at 06:00 UTC for a newer TikTok release
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      tiktok_apk_url:
+        description: 'Optional direct URL to a universal TikTok APK (leave empty for latest)'
+        required: false
+        default: ''
+      accent:
+        description: 'Optional baked hex accent (RRGGBB, leave empty for default)'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish GitHub Release and update version.json'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: relotus-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Re:lotus
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Probe latest TikTok version
+        id: probe
+        run: python3 scripts/fetch_tiktok.py probe --url "${{ inputs.tiktok_apk_url }}"
+
+      - name: Check if scheduled build is needed
+        id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TIKTOK_VER: ${{ steps.probe.outputs.tiktok_version }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          LATEST_BODY=$(gh release view --json body -q .body 2>/dev/null || echo "")
+          if echo "$LATEST_BODY" | grep -Fq "TikTok ${TIKTOK_VER}"; then
+            echo "Already built for TikTok ${TIKTOK_VER}; skipping scheduled run."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New TikTok version ${TIKTOK_VER} detected; building."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cache Android build toolchain
+        if: steps.guard.outputs.should_build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: tools
+          key: relotus-tools-v1-${{ hashFiles('margyt/toolchain.py') }}
+          restore-keys: |
+            relotus-tools-v1-
+
+      - name: Cache stock TikTok APK
+        if: steps.guard.outputs.should_build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: cache/tiktok
+          key: relotus-tiktok-apk-${{ steps.probe.outputs.tiktok_version }}
+
+      - name: Cache patched dex workdir
+        if: steps.guard.outputs.should_build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: work
+          key: relotus-work-${{ steps.probe.outputs.tiktok_version }}-${{ hashFiles('margyt/*.py', 'inject/**') }}
+          restore-keys: |
+            relotus-work-${{ steps.probe.outputs.tiktok_version }}-
+
+      - name: Fetch stock TikTok APK
+        if: steps.guard.outputs.should_build == 'true'
+        run: |
+          python3 scripts/fetch_tiktok.py download cache/tiktok/tiktok.apk \
+            --url "${{ steps.probe.outputs.tiktok_url }}" \
+            --tools tools
+
+      - name: Build Re:lotus APK
+        if: steps.guard.outputs.should_build == 'true'
+        id: build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          TIKTOK_VER: ${{ steps.probe.outputs.tiktok_version }}
+          ACCENT_HEX: ${{ inputs.accent }}
+        run: |
+          MOD_VER="1.0.${{ github.run_number }}"
+          echo "$MOD_VER" > VERSION
+          mkdir -p dist
+          APK_NAME="ReLotus-v${MOD_VER}-tiktok-${TIKTOK_VER}.apk"
+          OUT_APK="dist/${APK_NAME}"
+
+          EXTRA_ARGS=()
+          if [ -n "$ACCENT_HEX" ]; then
+            EXTRA_ARGS+=(--accent "$ACCENT_HEX")
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
+            EXTRA_ARGS+=(--keystore /tmp/release.jks)
+            [ -n "$KEY_ALIAS" ] && EXTRA_ARGS+=(--keystore-alias "$KEY_ALIAS")
+            [ -n "$KEYSTORE_PASSWORD" ] && EXTRA_ARGS+=(--keystore-password "$KEYSTORE_PASSWORD")
+            [ -n "$KEY_PASSWORD" ] && EXTRA_ARGS+=(--key-password "$KEY_PASSWORD")
+          fi
+
+          python3 -m margyt cache/tiktok/tiktok.apk \
+            --tools tools \
+            --work work \
+            -o "$OUT_APK" \
+            "${EXTRA_ARGS[@]}"
+
+          rm -f /tmp/release.jks
+          echo "mod_version=${MOD_VER}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=${OUT_APK}" >> "$GITHUB_OUTPUT"
+          ls -lh "$OUT_APK"
+
+      - name: Upload APK artifact
+        if: steps.guard.outputs.should_build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReLotus-v${{ steps.build.outputs.mod_version }}-tiktok-${{ steps.probe.outputs.tiktok_version }}
+          path: ${{ steps.build.outputs.apk_path }}
+          retention-days: 14
+
+      - name: Publish GitHub Release and update version.json
+        if: >-
+          steps.guard.outputs.should_build == 'true' &&
+          (github.event_name != 'workflow_dispatch' || inputs.publish_release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MOD_VER: ${{ steps.build.outputs.mod_version }}
+          TIKTOK_VER: ${{ steps.probe.outputs.tiktok_version }}
+          APK_NAME: ${{ steps.build.outputs.apk_name }}
+          APK_PATH: ${{ steps.build.outputs.apk_path }}
+        run: |
+          TAG="v${MOD_VER}"
+          NOTES="Re:lotus ${TAG} built on TikTok ${TIKTOK_VER} (universal arm64 APK)."
+          gh release create "$TAG" "$APK_PATH" \
+            --title "Re:lotus ${TAG} (TikTok ${TIKTOK_VER})" \
+            --notes "$NOTES"
+
+          export DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
+          python3 - << 'PY'
+          import json, os
+          data = {
+              "_comment": "Re:lotus update descriptor checked by Updater.java.",
+              "version": os.environ["MOD_VER"],
+              "url": os.environ["DOWNLOAD_URL"],
+              "notes": f"Re:lotus v{os.environ['MOD_VER']} based on TikTok {os.environ['TIKTOK_VER']}.",
+              "notes_ru": f"Re:lotus v{os.environ['MOD_VER']} на базе TikTok {os.environ['TIKTOK_VER']}.",
+              "notes_uk": f"Re:lotus v{os.environ['MOD_VER']} на базі TikTok {os.environ['TIKTOK_VER']}."
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update version.json to ${MOD_VER} (TikTok ${TIKTOK_VER}) [skip ci]"
+            git push origin HEAD:main
+          fi
