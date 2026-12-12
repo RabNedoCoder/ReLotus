@@ -823,7 +823,7 @@ final class DesignPreview extends View {
                 canvas.drawRect(76f, y + 65f, w, y + 66f, paint);
             }
             if (i == 0) avatar(canvas, 40f, y + 32f, 22f, 0xFFFFFFFF, 0f);
-            else if (i == 1) roundPicture(canvas, Launcher.preview("bloom"), 40f, y + 32f, 22f);
+            else if (i == 1) roundPicture(canvas, Launcher.preview("lotustok"), 40f, y + 32f, 22f);
             else initial(canvas, "M", 40f, y + 32f, 22f, 0xFF9C6ADE);
             text(canvas, fit(who[i], 16f, true, 190f), 76f, y + 28f, 16f, body, true, Paint.Align.LEFT);
             text(canvas, fit(said[i], 14f, false, 200f), 76f, y + 48f, 14f, alpha(body, 0.55f), false, Paint.Align.LEFT);

@@ -2488,18 +2488,18 @@ public final class TikTokSettingsM3 {
         if (composeInit) return;
         composeInit = true;
         try {
-            Class<?> modCls = Class.forName("X.0M8X");
+            Class<?> modCls = Class.forName("X.00AG");
             composeModifierCompanion = modCls.getField("LIZ").get(null);
-            Class<?> shapeIface = Class.forName("X.0LVX");
-            Class<?> padCls = Class.forName("X.0LUq");
+            Class<?> shapeIface = Class.forName("X.01OJ");
+            Class<?> padCls = Class.forName("X.008V");
             composePaddingM = padCls.getMethod("LJIIL", modCls, float.class, float.class, float.class, float.class, int.class);
-            Class<?> sizeCls = Class.forName("androidx.compose.foundation.layout.c");
+            Class<?> sizeCls = Class.forName("androidx.compose.foundation.layout.v");
             composeWidthM = sizeCls.getMethod("LJIJI", modCls, float.class);
             composeHeightM = sizeCls.getMethod("LJII", modCls, float.class);
-            Class<?> rcsCls = Class.forName("X.0L89");
+            Class<?> rcsCls = Class.forName("X.01Ix");
             composeRoundedShapeM = rcsCls.getMethod("LIZJ", float.class, float.class, float.class, float.class);
             composeCircleShape = composeRoundedShapeM.invoke(null, 19f, 19f, 19f, 19f);
-            Class<?> bgCls = Class.forName("X.0LEP");
+            Class<?> bgCls = Class.forName("X.00gG");
             composeBackgroundM = bgCls.getMethod("LIZIZ", modCls, long.class, shapeIface);
             try {
                 Class<?> colorCls = Class.forName("X.0Lfb");

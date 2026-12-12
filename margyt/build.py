@@ -621,9 +621,14 @@ class Build:
     #: what ships, in the order the settings show them
     ICONS = [
         ("lotustok", "Обычная"),
-        (bloom.KEY, bloom.LABEL),
-        ("dark", "Тёмная"),
-        ("cookie", "Волнистая"),
+        ("moon", "Moon"),
+        ("sun", "Sun"),
+        ("googlestyle", "Google Style"),
+        ("tiktokyoustyle", "TikTokYou Style"),
+        ("altstyle", "Alt Style"),
+        ("exterastyle", "Extera Style"),
+        ("nothinglight", "Nothing Light"),
+        ("nothingdark", "Nothing Dark"),
     ]
 
     ICON_PACKAGE = 0x30
@@ -640,10 +645,8 @@ class Build:
         rows = []
         for index, (key, label) in enumerate(self.ICONS):
             path = os.path.join(self.root, "icons", "launcher", key + ".png")
-            with open(path, "rb") as handle:
-                raw = handle.read()
             rows.append((key, label, "%s%d" % (self.ICON_ALIAS, index),
-                         base64.b64encode(raw).decode("ascii")))
+                         _thumbnail(path)))
 
         out = os.path.join(self.root, "inject", "java", "cat", "narezany", "margyt",
                            "Shots.java")
@@ -708,22 +711,6 @@ class Build:
         own = manifest_module.icon_ids(manifest)
         if own:
             icon_res[0] = own[0]
-        apk.add(bloom.FOREGROUND_PATH, bloom.foreground())
-        apk.add(bloom.MARK_PATH, bloom.mark())
-        extended = resadd.add_files(extended, bloom.LAYERS, "drawable",
-                                    [("bloom_bg", bloom.ICON_PNG), ("bloom_fg", bloom.FOREGROUND_PATH),
-                                     ("bloom_mark", bloom.MARK_PATH)],
-                                    "margyt.bloom")
-        with open(os.path.join(self.root, bloom.PICTURE), "rb") as handle:
-            apk.add(bloom.ICON_PNG, handle.read())
-        apk.add(bloom.ICON_XML, bloom.adaptive())
-        extended = resadd.add_adaptive_icons(extended, bloom.ICON, [("bloom", bloom.ICON_PNG, bloom.ICON_XML)],
-                                             "margyt.bloomicon", sdk=bloom.SDK)
-        for index, (key, _name) in enumerate(self.ICONS):
-            if key == bloom.KEY:
-                icon_res[index] = bloom.ICON_ID
-        self.detail("the bloom icon added: layers 0x%08X, 0x%08X; icon 0x%08X"
-                    % (bloom.BACKGROUND_ID, bloom.FOREGROUND_ID, bloom.ICON_ID))
 
         # Re:lotus's own icon is the one the home screen shows from the start:
         # its alias is on, and TikTok's entry is switched off in the manifest
@@ -852,6 +839,7 @@ class Build:
         feature_hits[dexpatch.START_LABEL]=0
         feature_hits["native missing string"]=0
         feature_hits[dexpatch.SETTINGS_LABEL]=0
+        feature_hits[dexpatch.SETTINGS_M3_LABEL]=0
         feature_hits["native window brightness"]=0
         menu_rows=0
         kept_requests=0
@@ -893,6 +881,7 @@ class Build:
             feature_hits[dexpatch.START_LABEL] += counts.get(dexpatch.START_LABEL,0)
             feature_hits["native missing string"] += sum(v for key,v in counts.items() if "getString" in key and ("0IE3" in key or "0IER" in key))
             feature_hits[dexpatch.SETTINGS_LABEL] += counts.get(dexpatch.SETTINGS_LABEL,0)
+            feature_hits[dexpatch.SETTINGS_M3_LABEL] += counts.get(dexpatch.SETTINGS_M3_LABEL,0)
             menu_rows += counts.get(dexpatch.LITE_MENU_LABEL,0)
             kept_requests += counts.get(dexpatch.LITE_NET_LABEL,0)
             feature_hits["native window brightness"] += sum(v for key,v in counts.items() if key.startswith(dexpatch.WINDOW_LABEL))

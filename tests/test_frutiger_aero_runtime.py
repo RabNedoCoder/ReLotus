@@ -1,6 +1,5 @@
-"""Verify Frutiger Aero visual style wiring, colour math, state guards, and Canvas rendering."""
+"""Verify non-Material Design styles (Frutiger Aero, iOS Liquid Glass) are disabled and stripped from UI."""
 import pathlib
-import re
 import shutil
 import subprocess
 import tempfile
@@ -175,95 +174,34 @@ ANDROID_STUBS = {
 
 DRIVER = """
 package cat.narezany.margyt;
-import android.graphics.*;
-import android.graphics.drawable.Drawable;
 public class FrutigerAeroDriver {
     public static void main(String[] args) {
         FrutigerAero.forget();
-        if (FrutigerAero.isEnabled()) throw new AssertionError("should default off");
+        if (FrutigerAero.isEnabled()) throw new AssertionError("should stay off");
         FrutigerAero.setEnabled(true);
-        if (!FrutigerAero.isEnabled()) throw new AssertionError("should toggle on");
-
+        if (FrutigerAero.isEnabled()) throw new AssertionError("setEnabled(true) must remain disabled");
         Version.LITE = true;
         if (FrutigerAero.isEnabled()) throw new AssertionError("LITE must stay off");
         Version.LITE = false;
-
-        FrutigerAero.applyPreset();
-        if (!FrutigerAero.isEnabled() || Accent.colour() != FrutigerAero.SKY_ACCENT
-                || !NavBar.enabled || NavBar.style != NavBar.AERO) {
-            throw new AssertionError("applyPreset mismatch");
-        }
-
-        if (!FrutigerAero.isDark(0xFF0E1621)) throw new AssertionError("dark colour detection");
-        if (FrutigerAero.isDark(0xFFEAF7FF)) throw new AssertionError("light colour detection");
-        if ((FrutigerAero.withAlpha(0xFF112233, 0x80) >>> 24) != 0x80) throw new AssertionError("alpha");
-
-        Canvas cv = new Canvas();
-        Path path = new Path();
-        RectF rect = new RectF(0, 0, 200, 64);
-        FrutigerAero.drawGlassPanel(cv, path, rect, 0xFF102438, FrutigerAero.SKY_ACCENT, true, 1f);
-        if (cv.paths < 3 || cv.clips < 1) throw new AssertionError("panel did not draw");
-
-        FrutigerAero.drawGlassOrb(cv, 24f, 24f, 12f, FrutigerAero.SKY_ACCENT, 1f);
-        if (cv.circles < 2 || cv.ovals < 2) throw new AssertionError("orb did not draw");
-
-        Drawable bg = FrutigerAero.backdropDrawable(0xFF101820, FrutigerAero.SKY_ACCENT, true);
-        bg.setBounds(0, 0, 360, 800);
-        bg.draw(cv);
-        if (cv.rects < 2) throw new AssertionError("backdrop did not draw");
-        for (int i = 0; i < 4; i++) AeroIcons.drawFeedIconAt(cv, i, i == 0, 24f, 24f, 32f);
-        for (int i = 0; i < 5; i++) AeroIcons.drawNavIcon(cv, i, i == 0, 0f, 0f, 24f);
-        FrutigerAero.setGlossStrength(100); if (FrutigerAero.glossStrength() != 100) throw new AssertionError("gloss");
-        FrutigerAero.setBackdropStyle(FrutigerAero.BACKDROP_AURORA); if (FrutigerAero.backdropStyle() != FrutigerAero.BACKDROP_AURORA) throw new AssertionError("backdrop");
     }
 }
 """
 
 
-class FrutigerAeroTests(unittest.TestCase):
-    def test_wiring_and_localizations(self):
-        local = (JAVA / "Local.java").read_text(encoding="utf-8")
-        expected_strings = [
-            "Стиль Frutiger Aero",
-            "Глянцевое стекло, блики, аква-переключатели и фон в духе Frutiger Aero",
-            "Пресет Frutiger Aero",
-            "Включить стиль, небесно-аква акцент и стеклянную панель",
-            "Frutiger Aero",
-            "В капсуле название видно у открытой вкладки. В плавающей панели видны только иконки. В iOS Liquid Glass и Frutiger Aero подписи видны всегда.",
-        ]
-        for text in expected_strings:
-            self.assertIn(f'add("{text}"', local, f"Missing Local.java translation for: {text}")
-
-        navbar = (JAVA / "NavBar.java").read_text(encoding="utf-8")
-        self.assertRegex(navbar, r"\bAERO\s*=\s*3\b")
-        self.assertIn("FrutigerAero.drawGlassPanel", navbar)
-        self.assertIn("FrutigerAero.drawGlassOverlay", navbar)
-
-        expressive = (JAVA / "Expressive.java").read_text(encoding="utf-8")
-        self.assertIn("FrutigerAero.drawTileGlassOverlay", expressive)
-
-        m3switch = (JAVA / "M3Switch.java").read_text(encoding="utf-8")
-        self.assertIn("FrutigerAero.drawGlassOrb", m3switch)
-
-        md3 = (JAVA / "Md3.java").read_text(encoding="utf-8")
-        self.assertIn("FrutigerAero.drawGlassOverlay", md3)
-
-        preview = (JAVA / "DesignPreview.java").read_text(encoding="utf-8")
-        self.assertIn("F_AERO", preview)
-        self.assertIn("NavBar.AERO", preview)
-
+class FrutigerAeroDisabledTests(unittest.TestCase):
+    def test_non_md3_styles_stripped_from_settings(self):
         settings = (JAVA / "SettingsActivity.java").read_text(encoding="utf-8")
-        self.assertIn("FrutigerAero.backdropDrawable", settings)
-        self.assertIn("this::showAeroSettings", settings)
-        self.assertIn("NavBar.AERO", settings)
+        self.assertNotIn("this::showAeroSettings", settings)
+        self.assertNotIn("Стиль Frutiger Aero", settings)
+        self.assertNotIn("iOS Liquid Glass", settings)
+        self.assertIn("themeColoursHead", settings)
 
     @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "requires javac and java")
-    def test_frutiger_aero_runtime(self):
+    def test_frutiger_aero_stays_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             sources = dict(ANDROID_STUBS)
             sources["cat/narezany/margyt/FrutigerAero.java"] = (JAVA / "FrutigerAero.java").read_text(encoding="utf-8")
-            sources["cat/narezany/margyt/AeroIcons.java"] = (JAVA / "AeroIcons.java").read_text(encoding="utf-8")
             sources["cat/narezany/margyt/FrutigerAeroDriver.java"] = DRIVER
             files = []
             for rel, code in sources.items():
