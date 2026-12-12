@@ -269,25 +269,35 @@ final class Md3 {
                 }
             }
             if (kind == CARD && button > 0f && wide > 0f) {
-                // centre strictly on the icon's visual centre; only clamp against the real screen edge
+                // Keep the segmented card strictly inside the slot's own layout bounds so
+                // HWUI alpha layers during long-press / feed swipe never clip the rounded corners.
+                View slot = host == null ? null : host.get();
+                float unit = slot != null ? slot.getResources().getDisplayMetrics().density : 3f;
+                float availW = whole.width();
+                float availH = whole.height();
+                float cardW = availW > 0f ? Math.min(wide, availW) : wide;
                 float[] at = where();
-                if (at != null) {
-                    box.left = at[0] - wide / 2f;
-                    box.right = at[0] + wide / 2f;
-                    if (head >= 0f) box.top = at[1] - button - head;
-                    View slot = host == null ? null : host.get();
-                    if (slot != null) {
-                        float unit = slot.getResources().getDisplayMetrics().density;
-                        int[] loc = new int[2];
-                        slot.getLocationOnScreen(loc);
-                        float screenMax = slot.getResources().getDisplayMetrics().widthPixels - 4f * unit - loc[0];
-                        if (box.right > screenMax) {
-                            float dx = box.right - screenMax;
-                            box.left -= dx;
-                            box.right -= dx;
-                        }
-                        if (gap >= 0f) box.bottom = box.top + slot.getHeight() - gap + reach;
+                if (at != null && availW > 0f) {
+                    box.left = at[0] - cardW / 2f;
+                    box.right = at[0] + cardW / 2f;
+                    if (box.right > availW) {
+                        box.right = availW;
+                        box.left = Math.max(0f, availW - cardW);
                     }
+                    if (box.left < 0f) {
+                        box.left = 0f;
+                        box.right = Math.min(availW, cardW);
+                    }
+                } else if (availW > 0f) {
+                    box.left = Math.max(0f, (availW - cardW) / 2f);
+                    box.right = Math.min(availW, box.left + cardW);
+                }
+                if (availH > 0f) {
+                    float halfGap = gap >= 0f ? gap * 0.5f : 0f;
+                    float topInset = head > 0f ? 0f : halfGap;
+                    float botInset = bottom > 0f ? 0f : halfGap;
+                    box.top = topInset;
+                    box.bottom = Math.max(box.top + 4f * unit, availH - botInset);
                 }
             }
             if (kind == DISC) {
@@ -330,23 +340,21 @@ final class Md3 {
                     }
                 }
             } else if (kind == CARD && (foot >= 0f && foot != radius || morph > 0f || button > 0f)) {
-                // Material 3: what is on is a circle; the corners run from the group's to full, with a smooth step
+                // Material 3 Expressive: keep segmented corners intact; tint active container with Monet primary
                 float eased = morph * morph * (3f - 2f * morph);
-                float full = Math.min(box.width(), box.height()) / 2f;
-                float foots = foot >= 0f ? foot : radius;
-                float topCorner = radius + (full - radius) * eased;
-                float footCorner = foots + (full - foots) * eased;
+                float topCorner = radius;
+                float footCorner = foot >= 0f ? foot : radius;
                 corners[0] = corners[1] = corners[2] = corners[3] = topCorner;
                 corners[4] = corners[5] = corners[6] = corners[7] = footCorner;
                 edge.rewind();
                 edge.addRoundRect(box, corners, android.graphics.Path.Direction.CW);
-                canvas.drawPath(edge, paint);
-                if (FrutigerAero.isEnabled() && box.width() > 6f && box.height() > 6f) {
-                    FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
-                            FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
+                if (eased > 0.001f && button > 0f) {
+                    buttonPaint.setColor(blendRailColor(paint.getColor(), activeRailFill(), eased));
+                    canvas.drawPath(edge, buttonPaint);
+                } else {
+                    canvas.drawPath(edge, paint);
                 }
                 if (button > 0f && pressed) {
-                    // Material 3's pressed state: a layer of the content's colour, over the section and cut to its shape
                     buttonPaint.setColor(0x24FFFFFF);
                     canvas.drawPath(edge, buttonPaint);
                 }
@@ -896,6 +904,13 @@ final class Md3 {
             for (int i = 0; i < which; i++) if (FeedRail.shown(i)) first = false;
             for (int i = which + 1; i < FeedRail.KEYS.length; i++) if (FeedRail.shown(i)) last = false;
             float unit = slot.getResources().getDisplayMetrics().density;
+            int minW = Math.round(58f * unit);
+            if (slot.getMinimumWidth() < minW) slot.setMinimumWidth(minW);
+            ViewGroup.LayoutParams slotLp = slot.getLayoutParams();
+            if (slotLp != null && slotLp.width > 0 && slotLp.width < minW) {
+                slotLp.width = minW;
+                slot.setLayoutParams(slotLp);
+            }
             View picture = pictureOf(slot, 0);
             // what TikTok lays over a button when it is pressed is a square; the section has its own
             Shape card = wear(slot, CARD, false);
@@ -937,16 +952,22 @@ final class Md3 {
     private static final String SAVE = "M7.5 3h9q2.5 0 2.5 2.5v14.1q0 1.4-1.3.85L12 18.2l-5.7 2.25Q5 21 5 19.6V5.5Q5 3 7.5 3z";
     private static final String SHARE = "M10 9V7.41c0-.89-1.08-1.34-1.71-.71L3.7 11.29c-.39.39-.39 1.02 0 1.41l4.59 4.59"
             + "c.63.63 1.71.19 1.71-.7V14.9c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z";
+    private static final String LIKE_OUTLINE = LIKE
+            + "M12 17.85c-.22-.2-.5-.46-.83-.76C7.05 13.38 4.2 10.8 4.2 8.28"
+            + "c0-1.65 1.15-2.88 2.75-2.88 1.24 0 2.43.76 3.05 1.95.4.77 1.6.77 2 0"
+            + ".62-1.19 1.81-1.95 3.05-1.95 1.6 0 2.75 1.23 2.75 2.88"
+            + " 0 2.52-2.85 5.1-6.97 8.81-.33.3-.61.56-.83.76z";
+    private static final String SAVE_OUTLINE = SAVE
+            + "M7.5 5.2q-.3 0-.3.3v11.6l4.8-1.9 4.8 1.9V5.5q0-.3-.3-.3z";
     private static final String[] GLYPHS = {LIKE, COMMENT, SAVE, SHARE};
+    private static final String[] GLYPHS_OUTLINE = {LIKE_OUTLINE, COMMENT, SAVE_OUTLINE, SHARE};
     private static final android.graphics.Path[] DRAWN = new android.graphics.Path[GLYPHS.length];
+    private static final android.graphics.Path[] DRAWN_OUTLINE = new android.graphics.Path[GLYPHS.length];
 
-    private static android.graphics.Path glyph(int which) {
-        android.graphics.Path known = DRAWN[which];
-        if (known != null) return known;
+    private static android.graphics.Path tracePath(String d) {
         final android.graphics.Path path = new android.graphics.Path();
-        // the dots of the bubble are holes in it
         path.setFillType(android.graphics.Path.FillType.EVEN_ODD);
-        NavPlan.trace(GLYPHS[which], new NavPlan.Pen() {
+        NavPlan.trace(d, new NavPlan.Pen() {
             @Override public void move(float x, float y) { path.moveTo(x, y); }
             @Override public void line(float x, float y) { path.lineTo(x, y); }
             @Override public void curve(float x1, float y1, float x2, float y2, float x, float y) {
@@ -954,23 +975,69 @@ final class Md3 {
             }
             @Override public void close() { path.close(); }
         });
-        DRAWN[which] = path;
         return path;
     }
 
+    private static android.graphics.Path glyph(int which) {
+        android.graphics.Path known = DRAWN[which];
+        if (known != null) return known;
+        known = tracePath(GLYPHS[which]);
+        DRAWN[which] = known;
+        return known;
+    }
+
+    private static android.graphics.Path glyphOutline(int which) {
+        android.graphics.Path known = DRAWN_OUTLINE[which];
+        if (known != null) return known;
+        known = tracePath(GLYPHS_OUTLINE[which]);
+        DRAWN_OUTLINE[which] = known;
+        return known;
+    }
+
+    private static int activeRailFill() {
+        return ProfileM3.rolesFor(0xFF000000).primary | 0xFF000000;
+    }
+
+    private static int activeRailInk() {
+        return ProfileM3.rolesFor(0xFF000000).onPrimary | 0xFF000000;
+    }
+
+    private static int blendRailColor(int a, int b, float t) {
+        int aa = (a >>> 24) & 0xFF, ar = (a >>> 16) & 0xFF, ag = (a >>> 8) & 0xFF, ab = a & 0xFF;
+        int ba = (b >>> 24) & 0xFF, br = (b >>> 16) & 0xFF, bg = (b >>> 8) & 0xFF, bb = b & 0xFF;
+        int oa = Math.round(aa + (ba - aa) * t);
+        int or_ = Math.round(ar + (br - ar) * t);
+        int og = Math.round(ag + (bg - ag) * t);
+        int ob = Math.round(ab + (bb - ab) * t);
+        return (oa << 24) | (or_ << 16) | (og << 8) | ob;
+    }
+
+    private static void tintSlotText(View view, int color, int depth) {
+        if (view == null || depth > 4) return;
+        if (view instanceof android.widget.TextView) {
+            android.widget.TextView tv = (android.widget.TextView) view;
+            if (tv.getCurrentTextColor() != color) tv.setTextColor(color);
+            return;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) view;
+            for (int i = 0; i < g.getChildCount(); i++) tintSlotText(g.getChildAt(i), color, depth + 1);
+        }
+    }
+
     /**
-     * One of those icons as a picture TikTok's own icon can hold in place of
-     * its own. TikTok colours what it holds by handing it a filter and an
-     * alpha, so this takes both and is white until told otherwise: a liked
-     * heart comes out red the way TikTok's does.
+     * Material 3 Expressive feed action icon: outlined at rest for Like/Bookmark,
+     * filled with onPrimary contrast ink when active on the tinted button.
      */
     private static final class Glyph extends Drawable {
         final int which;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         Glyph(int which) {
             this.which = which;
             paint.setColor(0xFFFFFFFF);
+            drawPaint.setColor(0xFFFFFFFF);
         }
 
         @Override
@@ -978,10 +1045,6 @@ final class Md3 {
             Rect box = getBounds();
             if (box.isEmpty()) return;
             sample();
-            if (FrutigerAero.isEnabled() && FrutigerAero.iconsEnabled()) {
-                AeroIcons.drawFeedIcon(canvas, which, vivid, box);
-                return;
-            }
             int saved = canvas.save();
             // Google leaves more room round an icon than TikTok does
             float grown = 1.14f, side = Math.min(box.width(), box.height()) * grown;
@@ -989,7 +1052,13 @@ final class Md3 {
             // the share arrow is Google's reply arrow, turned to point the other way
             if (which == 3) canvas.scale(-1f, 1f, side / 2f, 0f);
             canvas.scale(side / 24f, side / 24f);
-            canvas.drawPath(glyph(which), paint);
+            if (which == 0 || which == 2) {
+                drawPaint.setColor(vivid ? activeRailInk() : 0xFFFFFFFF);
+                drawPaint.setAlpha(paint.getAlpha());
+                canvas.drawPath(vivid ? glyph(which) : glyphOutline(which), drawPaint);
+            } else {
+                canvas.drawPath(glyph(which), paint);
+            }
             canvas.restoreToCount(saved);
         }
 
@@ -1189,6 +1258,11 @@ final class Md3 {
         if (!(picture instanceof android.widget.ImageView)) return false;
         Drawable shown = ((android.widget.ImageView) picture).getDrawable();
         if (shown == null) return false;
+        if (shown instanceof Glyph) {
+            Glyph g = (Glyph) shown;
+            g.sample();
+            return g.vivid;
+        }
         if (shown instanceof AeroFeedDrawable) return ((AeroFeedDrawable) shown).isActive();
         Rect at = shown.getBounds();
         if (at.isEmpty()) return false;
@@ -1243,7 +1317,9 @@ final class Md3 {
                         long now = android.os.SystemClock.uptimeMillis();
                         if (now - section.checked > 120L) {
                             section.checked = now;
-                            section.select(vivid(slot));
+                            boolean active = vivid(slot);
+                            section.select(active);
+                            tintSlotText(slot, active ? activeRailInk() : 0xFFFFFFFF, 0);
                         }
                     }
                 }

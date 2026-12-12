@@ -74,20 +74,13 @@ public final class FrutigerAero {
     // -------------------------------------------------------------- state
 
     public static boolean isEnabled() {
-        if (Version.LITE) return false;
-        Boolean cached = enabled;
-        if (cached != null) return cached.booleanValue();
-        SharedPreferences prefs = prefs();
-        boolean value = prefs != null && prefs.getBoolean(KEY, false);
-        enabled = Boolean.valueOf(value);
-        return value;
+        return false;
     }
 
     public static void setEnabled(boolean on) {
-        if (Version.LITE) on = false;
-        enabled = Boolean.valueOf(on);
+        enabled = Boolean.FALSE;
         SharedPreferences prefs = prefs();
-        if (prefs != null) prefs.edit().putBoolean(KEY, on).apply();
+        if (prefs != null) prefs.edit().putBoolean(KEY, false).apply();
     }
 
     /** Gloss & specular highlight intensity (25..100, default 85). */

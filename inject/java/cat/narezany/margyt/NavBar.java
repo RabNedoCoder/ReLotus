@@ -163,15 +163,13 @@ final class NavBar {
         SharedPreferences prefs = prefs();
         if (prefs == null) return CAPSULE;
         int value = prefs.getInt(KEY_STYLE, CAPSULE);
-        if (value != FLOATING && value != GLASS && value != AERO && value != CLASSIC) value = CAPSULE;
-        if (value == GLASS && android.os.Build.VERSION.SDK_INT < 31) value = FLOATING;
+        if (value != FLOATING && value != CLASSIC) value = CAPSULE;
         chosen = value;
         return value;
     }
 
     static void setStyle(int style) {
-        if (style != FLOATING && style != GLASS && style != AERO && style != CLASSIC) style = CAPSULE;
-        if (style == GLASS && android.os.Build.VERSION.SDK_INT < 31) style = FLOATING;
+        if (style != FLOATING && style != CLASSIC) style = CAPSULE;
         chosen = style;
         SharedPreferences prefs = prefs();
         if (prefs != null) prefs.edit().putInt(KEY_STYLE, style).apply();

@@ -852,6 +852,7 @@ class Build:
         feature_hits[dexpatch.START_LABEL]=0
         feature_hits["native missing string"]=0
         feature_hits[dexpatch.SETTINGS_LABEL]=0
+        feature_hits[dexpatch.SETTINGS_M3_LABEL]=0
         feature_hits["native window brightness"]=0
         menu_rows=0
         kept_requests=0
@@ -893,6 +894,7 @@ class Build:
             feature_hits[dexpatch.START_LABEL] += counts.get(dexpatch.START_LABEL,0)
             feature_hits["native missing string"] += sum(v for key,v in counts.items() if "getString" in key and ("0IE3" in key or "0IER" in key))
             feature_hits[dexpatch.SETTINGS_LABEL] += counts.get(dexpatch.SETTINGS_LABEL,0)
+            feature_hits[dexpatch.SETTINGS_M3_LABEL] += counts.get(dexpatch.SETTINGS_M3_LABEL,0)
             menu_rows += counts.get(dexpatch.LITE_MENU_LABEL,0)
             kept_requests += counts.get(dexpatch.LITE_NET_LABEL,0)
             feature_hits["native window brightness"] += sum(v for key,v in counts.items() if key.startswith(dexpatch.WINDOW_LABEL))
