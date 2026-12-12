@@ -51,8 +51,8 @@ public final class OfflineComments {
  private static List<OfflineCommentArchive.Row> fetch(String aid,String author,int type,int count)throws Exception{
   Class<?> apiType=Class.forName("com.ss.android.ugc.aweme.comment.commentlist.api.CommentApi$RealApi");
   Object factory=Class.forName("com.ss.android.ugc.aweme.comment.commentlist.api.CommentApi").getField("LIZ").get(null);
-  Object api=Class.forName("X.01TL").getMethod("create",Class.class).invoke(factory,apiType);
-  Method request=null;for(Method m:apiType.getMethods())if(m.getName().equals("fetchCommentListV2")&&m.getParameterTypes().length==36)request=m;
+  Object api=Class.forName("X.06Lk").getMethod("create",Class.class).invoke(factory,apiType);
+  Method request=null;for(Method m:apiType.getMethods())if(m.getName().equals("fetchCommentListV2")&&m.getParameterTypes().length>=36)request=m;
   if(request==null)throw new IOException("native comment API changed");
   LinkedHashMap<String,OfflineCommentArchive.Row> rows=new LinkedHashMap<String,OfflineCommentArchive.Row>();
   long cursor=0,deadline=SystemClock.elapsedRealtime()+120000;
@@ -64,14 +64,14 @@ public final class OfflineComments {
    Class<?>[] types=request.getParameterTypes();Object[] args=new Object[types.length];
    for(int i=0;i<types.length;i++){if(types[i]==int.class)args[i]=0;else if(types[i]==long.class)args[i]=0L;else if(types[i]==boolean.class)args[i]=false;}
    args[0]=aid;args[1]=cursor;args[2]=Math.min(50,candidateCount-rows.size());args[3]="";args[7]="";args[13]=Collections.emptyList();args[15]="offline_mode";args[22]=author;args[23]=type;args[24]=page+1;
-   Object task=request.invoke(api,args);Class<?> taskType=Class.forName("X.0Vgo");
+   Object task=request.invoke(api,args);Class<?> taskType=Class.forName("X.010Q");
    Method completed=taskType.getMethod("LJIILIIL"),wait=taskType.getMethod("LJIJJLI",long.class,TimeUnit.class);
    long pageDeadline=Math.min(deadline,SystemClock.elapsedRealtime()+20000);
    while(!(Boolean)completed.invoke(task)){
     long left=pageDeadline-SystemClock.elapsedRealtime();if(left<=0)throw new IOException("comment request timeout");wait.invoke(task,left,TimeUnit.MILLISECONDS);
    }
-   Object error=taskType.getMethod("LJIIJ").invoke(task);if(error!=null)throw new IOException("native comment request failed",error instanceof Throwable?(Throwable)error:null);
-   Object response=taskType.getMethod("LJIIJJI").invoke(task);if(response==null||NativeRead.number(NativeRead.get(response,"getStatusCode"))!=0)throw new IOException("comment response rejected");
+   Object error=taskType.getMethod("LJIIJJI").invoke(task);if(error!=null)throw new IOException("native comment request failed",error instanceof Throwable?(Throwable)error:null);
+   Object response=taskType.getMethod("LJIIL").invoke(task);if(response==null||NativeRead.number(NativeRead.get(response,"getStatusCode"))!=0)throw new IOException("comment response rejected");
    Object items=NativeRead.get(response,"getItems");if(!(items instanceof List))throw new IOException("comment response missing items");
    List<?> list=(List<?>)items;int before=rows.size();
    for(Object comment:list){
@@ -108,7 +108,7 @@ public final class OfflineComments {
  public static Object nativeTask(String aid){
   if(!hasNativeArchive(aid))return null;
   final String user=account();
-  try{return Class.forName("X.0Vgo").getMethod("LIZ",Callable.class).invoke(null,(Callable<Object>)()->nativeResponse(user,aid));}
+  try{return Class.forName("X.010Q").getMethod("LIZ",Callable.class).invoke(null,(Callable<Object>)()->nativeResponse(user,aid));}
   catch(Throwable e){Diary.note("offline native task: "+e.getClass().getSimpleName());return null;}
  }
  /** Both current comment implementations consume the same native response. */
@@ -116,7 +116,7 @@ public final class OfflineComments {
   if(!hasNativeArchive(aid))return null;
   final String user=account();
   try{
-   Class<?> type=Class.forName("X.19ZK");
+   Class<?> type=Class.forName("X.03D3");
    Object observable=type.getMethod("LJJJJIZL",Callable.class).invoke(null,(Callable<Object>)()->nativeResponse(user,aid));
    Object scheduler=Class.forName("X.19e5").getMethod("LIZ").invoke(null);
    return type.getMethod("LJLI",Class.forName("X.19do")).invoke(observable,scheduler);

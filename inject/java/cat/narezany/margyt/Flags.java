@@ -338,8 +338,8 @@ public final class Flags {
     // 47.2.41. Both names are made up by the build that shipped it, so both
     // are looked for rather than relied on, and a list that cannot be found
     // is an empty list.
-    private static final String REGISTRY = "X.06y1";
-    private static final String READER = "X.09tK";
+    private static final String REGISTRY = "X.03KP";
+    private static final String READER = "X.03BJ";
     private static final int EVERYWHERE = 0x7c00;
 
     private static List<Known> catalogue;

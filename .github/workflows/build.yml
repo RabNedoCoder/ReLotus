@@ -119,8 +119,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           TIKTOK_VER: ${{ steps.probe.outputs.tiktok_version }}
           ACCENT_HEX: ${{ inputs.accent }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          MOD_VER="1.0.${{ github.run_number }}"
+          LAST_TAG=$(gh release list --limit 1 --json tagName -q ".[0].tagName" 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            MOD_VER="1.0.0"
+          else
+            MOD_VER=$(python3 -c 'import re,sys; m=re.match(r"v?(\d+)\.(\d+)\.(\d+)", sys.argv[1]); print(f"{m.group(1)}.{m.group(2)}.{int(m.group(3))+1}" if m else "1.0.0")' "$LAST_TAG")
+          fi
           echo "$MOD_VER" > VERSION
           mkdir -p dist
           APK_NAME="ReLotus-v${MOD_VER}-tiktok-${TIKTOK_VER}.apk"

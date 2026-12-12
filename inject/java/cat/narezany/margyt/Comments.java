@@ -159,8 +159,8 @@ public final class Comments {
         try {
             java.lang.reflect.Method their = null;
             for (java.lang.reflect.Method method : helper.getClass().getMethods()) {
-                if (method.getName().equals(Anchors.COMMENT_STICKER_SHEET_METHOD)
-                        && method.getParameterTypes().length == 9) {
+                if (method.getParameterTypes().length == 9
+                        && method.getParameterTypes()[1] == StickerItem.class) {
                     their = method;
                     break;
                 }

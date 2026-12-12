@@ -41,7 +41,7 @@ public final class SettingsCell {
 
     private SettingsCell() {}
 
-    private static final String CELLS = "X.0MUp", STATE = "X.0MUl", COPY = "margyt";
+    private static final String CELLS = "X.1E9F", STATE = "X.0tz0", COPY = "margyt";
     private static final String TRIED = "settings_cell_tried";
 
     private static volatile Object state;
@@ -75,7 +75,7 @@ public final class SettingsCell {
         return Text.ROW;
     }
 
-    private static final String ICON = "X.0LPz", ICONS = "X.0LMt";
+    private static final String ICON = "X.0Bxv", ICONS = "X.0sx9";
     /** The petals' vector, the first resource of the package the build added for it (margyt/petals.py spells it too). */
     static final int PETALS = 0x33010000;
     private static volatile Object icon;
@@ -97,7 +97,7 @@ public final class SettingsCell {
                 made = maker.newInstance(PETALS);
             }
             if (made == null) {
-                Field note = Class.forName(ICONS).getDeclaredField("o");
+                Field note = Class.forName(ICONS).getDeclaredField("E1");
                 note.setAccessible(true);
                 made = note.get(null);
             }
