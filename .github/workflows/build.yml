@@ -51,6 +51,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install Python dependencies
+        run: python3 -m pip install --quiet pillow
+
       - name: Probe latest TikTok version
         id: probe
         run: python3 scripts/fetch_tiktok.py probe --url "${{ inputs.tiktok_apk_url }}"
