@@ -106,8 +106,7 @@ def mark() -> bytes:
     from . import artwork
     return _vector([(0xFF000000, path) for _c, path in artwork.GLYPH])
 
-def adaptive() -> bytes:
-
+def adaptive_xml(bg_id: int, fg_id: int, mono_id: int) -> bytes:
     strings = ["drawable", "android", ANDROID_NS, "adaptive-icon", "background", "foreground", "monochrome"]
     drawable, android, uri, root_name = 0, 1, 2, 3
     axml = Axml(StringPool(strings, StringPool.UTF8, b"", []), [ATTR_DRAWABLE], [])
@@ -117,7 +116,7 @@ def adaptive() -> bytes:
     root.name = root_name
     root.attributes = []
     nodes: List[Node] = [open_ns, root]
-    for name, layer in ((4, BACKGROUND_ID), (5, FOREGROUND_ID), (6, MARK_ID)):
+    for name, layer in ((4, bg_id), (5, fg_id), (6, mono_id)):
         element = Node(RES_XML_START_ELEMENT, 1, NO_ENTRY)
         element.name = name
         element.attributes = [Attribute(uri, drawable, NO_ENTRY, 8, 0, TYPE_REFERENCE, layer)]
@@ -130,3 +129,6 @@ def adaptive() -> bytes:
     close_ns.prefix, close_ns.uri = android, uri
     axml.nodes = nodes + [close_root, close_ns]
     return axml.build()
+
+def adaptive() -> bytes:
+    return adaptive_xml(BACKGROUND_ID, FOREGROUND_ID, MARK_ID)

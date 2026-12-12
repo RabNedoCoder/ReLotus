@@ -904,7 +904,7 @@ final class Md3 {
             for (int i = 0; i < which; i++) if (FeedRail.shown(i)) first = false;
             for (int i = which + 1; i < FeedRail.KEYS.length; i++) if (FeedRail.shown(i)) last = false;
             float unit = slot.getResources().getDisplayMetrics().density;
-            int minW = Math.round(58f * unit);
+            int minW = Math.round(64f * unit);
             if (slot.getMinimumWidth() < minW) slot.setMinimumWidth(minW);
             ViewGroup.LayoutParams slotLp = slot.getLayoutParams();
             if (slotLp != null && slotLp.width > 0 && slotLp.width < minW) {
@@ -916,8 +916,8 @@ final class Md3 {
             Shape card = wear(slot, CARD, false);
             // the slot is as wide as a touch counts and flush with the screen: the column is drawn
             // round the icon's own place, which is what the button is centred on too
-            card.right = 8f * unit;
-            card.wide = 56f * unit;
+            card.right = 6f * unit;
+            card.wide = 62f * unit;
             card.top = 0f;
             card.head = first ? 1.5f * unit : 0f;
             card.gap = 2.5f * unit;
@@ -1017,6 +1017,27 @@ final class Md3 {
         if (view instanceof android.widget.TextView) {
             android.widget.TextView tv = (android.widget.TextView) view;
             if (tv.getCurrentTextColor() != color) tv.setTextColor(color);
+            if (color != 0xFFFFFFFF) {
+                tv.setShadowLayer(0f, 0f, 0f, 0);
+            } else {
+                tv.setShadowLayer(2f, 0f, 1f, 0x66000000);
+            }
+            CharSequence cs = tv.getText();
+            int len = cs == null ? 0 : cs.length();
+            float targetSp = len >= 9 ? 10f : (len >= 7 ? 11f : 12f);
+            float scaledDensity = tv.getResources().getDisplayMetrics().scaledDensity;
+            float targetPx = targetSp * scaledDensity;
+            if (Math.abs(tv.getTextSize() - targetPx) > 0.75f) {
+                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, targetSp);
+            }
+            if (tv.getMaxLines() != 1) tv.setMaxLines(1);
+            tv.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            float unit = tv.getResources().getDisplayMetrics().density;
+            ViewGroup.LayoutParams lp = tv.getLayoutParams();
+            if (lp != null && lp.width > 0 && lp.width < Math.round(62f * unit)) {
+                lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+                tv.setLayoutParams(lp);
+            }
             return;
         }
         if (view instanceof ViewGroup) {
@@ -1096,15 +1117,21 @@ final class Md3 {
      * as before. Looked at again before every frame, because a tap on the
      * heart swaps the holder for another.
      */
-    /** Wraps non-Tux drawables (e.g. Like & Bookmark Lottie views) so all 4 feed icons render in 3D Frutiger Aero. */
-    private static final class AeroFeedDrawable extends Drawable implements Drawable.Callback {
+    /**
+     * Wraps non-Tux drawables (TikTok's Like & Bookmark Lottie views) so they render
+     * as Material 3 Expressive outlined icons at rest and filled onPrimary icons when active.
+     */
+    private static final class ExpressiveFeedDrawable extends Drawable implements Drawable.Callback {
         final int which;
         final Drawable wrapped;
+        private final float density;
+        private final Paint drawPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int alpha = 255;
 
-        AeroFeedDrawable(int which, Drawable wrapped) {
+        ExpressiveFeedDrawable(int which, Drawable wrapped, float density) {
             this.which = which;
             this.wrapped = wrapped;
+            this.density = density;
             wrapped.setCallback(this);
         }
 
@@ -1118,15 +1145,21 @@ final class Md3 {
         public void draw(Canvas canvas) {
             Rect box = getBounds();
             if (box.isEmpty()) return;
-            if (!FrutigerAero.isEnabled() || !FrutigerAero.iconsEnabled()) {
+            if (!on(ICONS) && !part(COLUMN)) {
                 wrapped.setBounds(box);
                 wrapped.draw(canvas);
                 return;
             }
             boolean active = isActive();
-            int saved = alpha < 255 ? canvas.saveLayerAlpha(box.left, box.top, box.right, box.bottom, alpha) : -1;
-            AeroIcons.drawFeedIcon(canvas, which, active, box);
-            if (saved >= 0) canvas.restoreToCount(saved);
+            float target = 33f * density;
+            float side = Math.min(Math.min(box.width(), box.height()) * 1.08f, target);
+            int saved = canvas.save();
+            canvas.translate(box.exactCenterX() - side / 2f, box.exactCenterY() - side / 2f);
+            canvas.scale(side / 24f, side / 24f);
+            drawPaint.setColor(active ? activeRailInk() : 0xFFFFFFFF);
+            drawPaint.setAlpha(alpha);
+            canvas.drawPath(active ? glyph(which) : glyphOutline(which), drawPaint);
+            canvas.restoreToCount(saved);
         }
 
         boolean isActive() {
@@ -1187,11 +1220,13 @@ final class Md3 {
             Drawable shown = image.getDrawable();
             if (shown == null || shown == view.getTag(PICTURE)) return;
             if (!shown.getClass().getName().equals(TUX_ICON)) {
-                if (FrutigerAero.isEnabled() && FrutigerAero.iconsEnabled() && !(shown instanceof AeroFeedDrawable)) {
-                    AeroFeedDrawable aero = new AeroFeedDrawable(which, shown);
-                    aero.setBounds(shown.getBounds());
-                    image.setImageDrawable(aero);
-                    view.setTag(PICTURE, aero);
+                if ((which == 0 || which == 2) && (on(ICONS) || part(COLUMN))
+                        && !(shown instanceof ExpressiveFeedDrawable)) {
+                    float density = view.getResources().getDisplayMetrics().density;
+                    ExpressiveFeedDrawable expressive = new ExpressiveFeedDrawable(which, shown, density);
+                    expressive.setBounds(shown.getBounds());
+                    image.setImageDrawable(expressive);
+                    view.setTag(PICTURE, expressive);
                 } else {
                     view.setTag(PICTURE, shown);
                 }
@@ -1263,7 +1298,7 @@ final class Md3 {
             g.sample();
             return g.vivid;
         }
-        if (shown instanceof AeroFeedDrawable) return ((AeroFeedDrawable) shown).isActive();
+        if (shown instanceof ExpressiveFeedDrawable) return ((ExpressiveFeedDrawable) shown).isActive();
         Rect at = shown.getBounds();
         if (at.isEmpty()) return false;
         // the icon is painted small, off the screen, and looked at: a colour of its own is a button that is on
