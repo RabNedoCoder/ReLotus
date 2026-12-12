@@ -219,6 +219,8 @@ public class SettingsActivity extends Activity {
     // --------------------------------------------------------- the screen
 
     private void rebuild() {
+        skin = Skin.remembered(this);
+        dressTheWindow();
         navigating=false;
         collapsing=false;
         column.animate().withEndAction(null).cancel(); column.setAlpha(1f); column.setTranslationX(0f);
@@ -230,9 +232,18 @@ public class SettingsActivity extends Activity {
         sectionTargets.clear();settingTargets.clear();
         disclosureBodies.clear();disclosureArrows.clear();renderDisclosureKey=null;
         column.removeAllViews();
+        if (root != null) {
+            if (FrutigerAero.isEnabled()) {
+                root.setBackgroundDrawable(FrutigerAero.backdropDrawable(skin.page, Accent.colour(), skin.dark()));
+            } else {
+                root.setBackgroundColor(skin.page);
+            }
+        }
         if (header != null) {
             header.removeAllViews();
-            header.setBackgroundColor(skin.page);
+            header.setBackgroundColor(FrutigerAero.isEnabled()
+                    ? android.graphics.Color.TRANSPARENT
+                    : skin.page);
             header.addView(backArrow());
             header.setElevation(0f);
         }
@@ -288,7 +299,6 @@ public class SettingsActivity extends Activity {
         column.addView(section(Text.ACCENT));
         LinearLayout accent = card();
         accent.addView(accentHead());
-        accent.addView(preview("accent", DesignPreview.ACCENT));
         if (accentOpen) {
             if (Accent.fromWallpaper() != 0) {
                 accent.addView(line());
@@ -303,28 +313,68 @@ public class SettingsActivity extends Activity {
         loading.addView(liveToggleRow("palette", Text.LOADING_SHAPES, Loading.isEnabled(),
                 Loading::setEnabled));
         loading.addView(quiet(Text.LOADING_NOTE));
-        loading.addView(preview("loading", DesignPreview.LOADING));
         loading.addView(line());
         loading.addView(toggleRow("image", Text.ROUND_CARDS, Corners.isEnabled(),
                 Corners::setEnabled));
-        loading.addView(preview("grid", DesignPreview.GRID));
         loading.addView(line());
         loading.addView(actionRow("account_circle", Text.AVATAR_SHAPE,
                 AvatarShape.nameOf(AvatarShape.chosen()), this::chooseAvatarShape));
-        loading.addView(preview("avatars", DesignPreview.AVATARS));
         loading.addView(line());
-        loading.addView(toggleRow("tune", Text.NAV_CAPSULE, NavBar.isEnabled(), NavBar::setEnabled));
-        loading.addView(preview("nav", DesignPreview.NAV));
+        loading.addView(toggleRow("tune", Text.NAV_CAPSULE, NavBar.isEnabled(), on -> {
+            NavBar.setEnabled(on);
+            rebuildAfterSwitchAnimation();
+        }));
+        if (NavBar.isEnabled()) {
+            loading.addView(line());
+            loading.addView(actionRow("tune", Local.of("Настройки нижней панели"), null, this::showNavSettings));
+        }
         loading.addView(line());
-        loading.addView(actionRow("tune", Local.of("Настройки нижней панели"), null, this::showNavSettings));
-        loading.addView(line());
-        loading.addView(toggleRow("tune", Text.MD3_FEED, Md3.isOn(Md3.KEY_FEED), on -> Md3.set(Md3.KEY_FEED, on)));
-        loading.addView(preview("rail_feed", DesignPreview.RAIL));
-        loading.addView(line());
-        loading.addView(actionRow("tune", Local.of("Элементы ленты Material 3"), Local.of("Подложки и кнопки: включать по отдельности"), this::showFeedMd3Settings));
+        loading.addView(toggleRow("tune", Text.MD3_FEED, Md3.isOn(Md3.KEY_FEED), on -> {
+            Md3.set(Md3.KEY_FEED, on);
+            rebuildAfterSwitchAnimation();
+        }));
+        if (Md3.isOn(Md3.KEY_FEED)) {
+            loading.addView(line());
+            loading.addView(actionRow("tune", Local.of("Элементы ленты Material 3"), Local.of("Подложки и кнопки: включать по отдельности"), this::showFeedMd3Settings));
+        }
         loading.addView(line());
         loading.addView(toggleRow("tune", Text.MD3_ICONS, Md3.isOn(Md3.KEY_ICONS), on -> Md3.set(Md3.KEY_ICONS, on)));
-        loading.addView(preview("rail_icons", DesignPreview.RAIL));
+        loading.addView(line());
+        loading.addView(liveToggleRow("tune", Local.of("Настройки и меню TikTok в стиле Material 3"),
+                TikTokSettingsM3.isEnabled(), on -> {
+                    TikTokSettingsM3.setEnabled(on);
+                    rebuildAfterSwitchAnimation();
+                }));
+        loading.addView(quiet(Local.of("Модульные карточки, круглые значки, MD3-тумблеры, меню зажатия и боковая панель")));
+        if (TikTokSettingsM3.isEnabled()) {
+            loading.addView(line());
+            loading.addView(liveToggleRow("palette", Local.of("Цветные круглые значки"),
+                    TikTokSettingsM3.colorfulIcons(), on -> {
+                        TikTokSettingsM3.setColorfulIcons(on);
+                        rebuildAfterSwitchAnimation();
+                    }));
+            loading.addView(quiet(Local.of("Пастельные круги с тёмным акцентом; при выключении — фигуры Material 3 с той же покраской")));
+        }
+        if (!Version.LITE) {
+            loading.addView(line());
+            loading.addView(toggleRow("visibility_off", Local.of("Минималистичная лента"),
+                    MinimalFeed.isEnabled(), MinimalFeed::setEnabled));
+            loading.addView(quiet(Local.of("Скрывает боковую панель и выносит лайк, комментарии, репост и автора в компактную Monet-капсулу; кнопка «Назад» открывает обычные вкладки")));
+        }
+        if (!Version.LITE) {
+            loading.addView(line());
+            loading.addView(toggleRow("flare", Local.of("Стиль Frutiger Aero"), FrutigerAero.isEnabled(), on -> {
+                FrutigerAero.setEnabled(on);
+                markChanged();
+                rebuildAfterSwitchAnimation();
+            }));
+            loading.addView(quiet(Local.of("Глянцевое стекло, блики, аква-переключатели и фон в духе Frutiger Aero")));
+            if (FrutigerAero.isEnabled()) {
+                loading.addView(line());
+                loading.addView(actionRow("tune", Local.of("Настройки Frutiger Aero"),
+                        Local.of("Фон, пузыри, 3D-иконки и сила глянца"), this::showAeroSettings));
+            }
+        }
         column.addView(wrap(loading));
 
         column.addView(section(Text.THEME));
@@ -375,7 +425,6 @@ public class SettingsActivity extends Activity {
                 on -> Flags.set(Flags.KEY_NEW_PROFILE, on)));
         mine.addView(line());
         mine.addView(toggleRow("tune", Local.of("Раскладка профиля: аватар слева, карточки, кнопки"), ProfileM3.isEnabled(), ProfileM3::setEnabled));
-        mine.addView(preview("profile", DesignPreview.GRID));
         mine.addView(line());
         mine.addView(toggleRow("tune", Text.MD3_PROFILE, Md3.isOn(Md3.KEY_PROFILE), on -> Md3.set(Md3.KEY_PROFILE, on)));
         mine.addView(line());
@@ -447,8 +496,6 @@ public class SettingsActivity extends Activity {
             final int kind=i;
             rail.addView(liveToggleRow(railIcons[i],PANELS[i],panelShown(i),on->panelSet(kind,on)));
         }
-        rail.addView(preview("panels_top", DesignPreview.TOPBAR));
-        rail.addView(preview("panels_rail", DesignPreview.RAIL));
         rail.addView(caption(Text.RAIL_NOTE));
         column.addView(wrap(rail));
 
@@ -479,7 +526,6 @@ public class SettingsActivity extends Activity {
         video.addView(line());
         video.addView(liveToggleRow("timeline", Local.of("Волнистая линия видео (Material 3)"),
                 MD3Progress.on(), MD3Progress::set));
-        video.addView(preview("wave", DesignPreview.NAV));
 
         video.addView(line());
         video.addView(liveToggleRow("info", Text.ALWAYS_DATE, Dates.isEnabled(),
@@ -487,7 +533,6 @@ public class SettingsActivity extends Activity {
         video.addView(line());
         video.addView(liveToggleRow("language", Local.of("Страна видео у ника"), RegionFlag.isEnabled(),
                 RegionFlag::setEnabled));
-        video.addView(preview("author_flag", DesignPreview.AUTHOR));
         video.addView(line());
         String[] dateStyles = {"2 единицы: «2 мес. 3 дн. назад»", "1 единица: «3 дн. назад»", "Дата: 15.10.2026"};
         video.addView(actionRow("schedule", Local.of("Формат даты"), dateStyles[Dates.style()], () ->
@@ -495,7 +540,6 @@ public class SettingsActivity extends Activity {
                     Dates.setStyle(index);
                     rebuild();
                 }).show()));
-        video.addView(preview("author_format", DesignPreview.AUTHOR));
         video.addView(line());
         video.addView(toggleRow("hdr_off", Text.OWN_BRIGHTNESS, Brightness.isEnabled(), on -> {
             Brightness.setEnabled(on);
@@ -558,7 +602,6 @@ public class SettingsActivity extends Activity {
         if (Dim.isConfigured()) {
             burn.addView(line());
             burn.addView(slider("contrast", Text.DIM_HOW, Dim.strength(), 90, 0, "%", value -> Dim.setStrength(value)));
-            burn.addView(preview("dim", DesignPreview.DIM));
             burn.addView(line());
             burn.addView(toggleRow("visibility_off", Text.KEEP_BAR, NavBar.isKept(), NavBar::setKept));
         }
@@ -617,7 +660,6 @@ public class SettingsActivity extends Activity {
         messages.addView(toggleRow("chat", Local.of("Папки в личных сообщениях"), ChatFolders.enabled(), ChatFolders::setEnabled));
         messages.addView(line());
         messages.addView(toggleRow("tune", Text.MD3_INBOX, Md3.isOn(Md3.KEY_INBOX), on -> Md3.set(Md3.KEY_INBOX, on)));
-        messages.addView(preview("inbox", DesignPreview.INBOX));
         messages.addView(line());
         messages.addView(toggleRow("tune", Local.of("MD3 чат"), ChatM3.isEnabled(), ChatM3::setEnabled));
         messages.addView(line());
@@ -626,7 +668,6 @@ public class SettingsActivity extends Activity {
                     MessageTimes.setEnabled(on);
                     rebuildAfterSwitchAnimation();
                 }));
-        messages.addView(preview("chat", DesignPreview.CHAT));
         if (MessageTimes.enabled()) {
             messages.addView(line());
             messages.addView(actionRow("schedule", Local.of("Формат времени"), MessageTimes.formatName(), () -> {
@@ -2271,21 +2312,72 @@ public class SettingsActivity extends Activity {
         panel.quiet(Local.of("Закрыть"), null).show();
     }
 
+    private void showAeroSettings() {
+        Panel panel = Panel.with(this, skin, Local.of("Настройки Frutiger Aero"));
+        panel.text(Local.of("Фон экрана настроек и профиля"));
+        String[] backdrops = {
+                Local.of("Аква-небо"),
+                Local.of("Изумрудная аврора"),
+                Local.of("Глубокий океан"),
+                Local.of("Без фона (только стёкла)")
+        };
+        for (int i = 0; i < backdrops.length; i++) {
+            final int mode = i;
+            panel.view(pickRow(backdrops[i], FrutigerAero.backdropStyle() == mode, null, () -> {
+                FrutigerAero.setBackdropStyle(mode);
+                rebuild();
+                panel.close();
+                showAeroSettings();
+            }));
+        }
+        panel.view(toggleRow("flare", Local.of("Мыльные пузыри на фоне"),
+                FrutigerAero.bubblesEnabled(), on -> {
+                    FrutigerAero.setBubblesEnabled(on);
+                    rebuild();
+                }));
+        panel.view(toggleRow("star", Local.of("Глянцевые 3D-иконки"),
+                FrutigerAero.iconsEnabled(), on -> {
+                    FrutigerAero.setIconsEnabled(on);
+                    markChanged();
+                    rebuild();
+                }));
+        panel.text(Local.of("Сила глянца и бликов"));
+        String[] glossNames = {
+                Local.of("Мягкий (55%)"),
+                Local.of("Стандарт (85%)"),
+                Local.of("Максимум (100%)")
+        };
+        int[] glossVals = {55, 85, 100};
+        for (int i = 0; i < glossNames.length; i++) {
+            final int pct = glossVals[i];
+            panel.view(pickRow(glossNames[i], FrutigerAero.glossStrength() == pct, null, () -> {
+                FrutigerAero.setGlossStrength(pct);
+                rebuild();
+                panel.close();
+                showAeroSettings();
+            }));
+        }
+        panel.quiet(Local.of("Закрыть"), null).show();
+    }
+
     private void showNavSettings() {
         Panel panel = Panel.with(this, skin, Local.of("Нижняя панель"));
         String[] looks = android.os.Build.VERSION.SDK_INT >= 31
-                ? new String[] {Local.of("Капсула"), Local.of("Плавающая с кнопкой «Создать»"), Local.of("iOS Liquid Glass")}
-                : new String[] {Local.of("Капсула"), Local.of("Плавающая с кнопкой «Создать»")};
+                ? new String[] {Local.of("Капсула"), Local.of("Плавающая с кнопкой «Создать»"), Local.of("Классическая MD3"), Local.of("iOS Liquid Glass"), Local.of("Frutiger Aero")}
+                : new String[] {Local.of("Капсула"), Local.of("Плавающая с кнопкой «Создать»"), Local.of("Классическая MD3"), Local.of("Frutiger Aero")};
+        int[] styleIds = android.os.Build.VERSION.SDK_INT >= 31
+                ? new int[] {NavBar.CAPSULE, NavBar.FLOATING, NavBar.CLASSIC, NavBar.GLASS, NavBar.AERO}
+                : new int[] {NavBar.CAPSULE, NavBar.FLOATING, NavBar.CLASSIC, NavBar.AERO};
         for (int i = 0; i < looks.length; i++) {
-            final int which = i;
-            panel.view(pickRow(looks[i], NavBar.style() == i, null, () -> {
+            final int which = styleIds[i];
+            panel.view(pickRow(looks[i], NavBar.style() == which, null, () -> {
                 NavBar.setStyle(which);
                 panel.close();
                 showNavSettings();
             }));
         }
         panel.view(toggleRow("label", Local.of("Название открытой вкладки"), NavBar.namesShown(), NavBar::setNamesShown));
-        panel.text(Local.of("В капсуле название видно у открытой вкладки. В плавающей панели видны только иконки. В iOS Liquid Glass подписи видны всегда."));
+        panel.text(Local.of("В капсуле название видно у открытой вкладки. В плавающей панели видны только иконки. В iOS Liquid Glass и Frutiger Aero подписи видны всегда."));
         panel.quiet(Local.of("Закрыть"), null).show();
     }
 
@@ -2410,13 +2502,13 @@ public class SettingsActivity extends Activity {
             Bitmap picture = pictureFor(name);
             if (picture != null) vector = new android.graphics.drawable.BitmapDrawable(getResources(), picture);
         }
-        int accent = Accent.colour();
-        int tonal = accentTonal();
-        int ink = accentInk();
+        ProfileM3.Roles roles = ProfileM3.rolesFor(skin.page);
+        int[] pair = TikTokSettingsM3.badgeColors(roles, Math.abs(name.hashCode()));
         Expressive.Badge badge = toggle
                 ? new Expressive.Badge(this, shapeFor(name), vector, sizeDp,
-                        Expressive.mix(skin.card, skin.text, 0.14f), accent, skin.muted(), onAccent())
-                : new Expressive.Badge(this, shapeFor(name), vector, sizeDp, tonal, tonal, ink, ink);
+                        roles.surfaceHighest, pair[0], roles.variant, pair[1])
+                : new Expressive.Badge(this, shapeFor(name), vector, sizeDp,
+                        pair[0], pair[0], pair[1], pair[1]);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp));
         size.rightMargin = dp(16);
         badge.setLayoutParams(size);
@@ -3396,7 +3488,7 @@ public class SettingsActivity extends Activity {
         go.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         go.setGravity(Gravity.CENTER);
         go.setPadding(dp(16), 0, dp(16), 0);
-        go.setBackground(Expressive.tile(this, accentTonal(), (Accent.colour() & 0xFFFFFF) | 0x33000000,
+        go.setBackground(Expressive.tile(this, accentTonal(), ((Monet.available() ? ProfileM3.rolesFor(skin.page).primary : Accent.colour()) & 0xFFFFFF) | 0x2E000000,
                 dp(20), dp(20), dp(10)));
         go.setOnClickListener(v -> {
             if (flagQuery.length() > 0) input.setText("");
@@ -3685,9 +3777,13 @@ public class SettingsActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(20), dp(4), dp(20), dp(4));
         GradientDrawable background = new GradientDrawable();
-        background.setColor(roles.high);
-        background.setCornerRadius(dp(28));
-        row.setBackground(background);
+        if (FrutigerAero.isEnabled()) {
+            row.setBackground(FrutigerAero.glassDrawable(roles.high, dp(28)));
+        } else {
+            background.setColor(roles.high);
+            background.setCornerRadius(dp(28));
+            row.setBackground(background);
+        }
 
         ImageView glass = new ImageView(this);
         glass.setImageDrawable(new Expressive.Magnifier(roles.variant));
@@ -3832,6 +3928,7 @@ public class SettingsActivity extends Activity {
         found+=searchControl(results,Text.APPEARANCE,Text.MD3_ICONS,Md3.isOn(Md3.KEY_ICONS));
         found+=searchControl(results,Text.APPEARANCE,Text.MD3_PROFILE,Md3.isOn(Md3.KEY_PROFILE));
         found+=searchControl(results,Text.APPEARANCE,Text.MD3_INBOX,Md3.isOn(Md3.KEY_INBOX));
+        if (!Version.LITE) found+=searchControl(results,Text.APPEARANCE,Local.of("Стиль Frutiger Aero"),FrutigerAero.isEnabled());
         found+=searchHit(results,Text.APPEARANCE,Text.AVATAR_SHAPE,()->{});
         found+=searchHit(results,Text.FPS,Text.FPS,()->{});
         found+=searchHit(results,Text.TAGS,Text.TAGS+" "+Text.TAGS_ADD,()->{});
@@ -4098,7 +4195,8 @@ public class SettingsActivity extends Activity {
      * with large outer corners, small inner ones and a thin gap between them.
      */
     private LinearLayout card() {
-        return new Expressive.Group(this, skin.card, (Accent.colour() & 0xFFFFFF) | 0x33000000);
+        int rip = Monet.available() ? ProfileM3.rolesFor(skin.page).primary : Accent.colour();
+        return new Expressive.Group(this, skin.card, (rip & 0xFFFFFF) | 0x2E000000);
     }
 
     /** A lone row is a one-tile list, so it looks like every other group. */
@@ -4118,6 +4216,7 @@ public class SettingsActivity extends Activity {
 
     /** The accent as text on the page: lighter on dark, darker on light. */
     private int accentInk() {
+        if (Monet.available()) return ProfileM3.rolesFor(skin.page).primary;
         int ink = skin.dark() ? Expressive.mix(Accent.colour(), 0xFFFFFFFF, 0.45f)
                 : Expressive.mix(Accent.colour(), 0xFF000000, 0.35f);
         // and never fainter than 4.5 to 1 on the page and on a card, whatever the accent is
@@ -4126,6 +4225,7 @@ public class SettingsActivity extends Activity {
 
     /** The accent laid thin over the card: the tonal container of M3. */
     private int accentTonal() {
+        if (Monet.available()) return ProfileM3.rolesFor(skin.page).primaryContainer;
         return Expressive.mix(skin.card, Accent.colour(), 0.24f);
     }
 
@@ -4192,7 +4292,8 @@ public class SettingsActivity extends Activity {
         content.setGravity(Gravity.CENTER_VERTICAL);
         content.setPadding(dp(20), dp(10), dp(12), dp(10));
 
-        RestartSymbol symbol = new RestartSymbol(this, Accent.colour());
+        ProfileM3.Roles restartRoles = ProfileM3.rolesFor(skin.page);
+        RestartSymbol symbol = new RestartSymbol(this, restartRoles.primary);
         LinearLayout.LayoutParams symbolSize = new LinearLayout.LayoutParams(dp(24),dp(24));
         symbolSize.rightMargin = dp(12);
         content.addView(symbol,symbolSize);
@@ -4211,7 +4312,7 @@ public class SettingsActivity extends Activity {
         button.setIncludeFontPadding(false);button.setGravity(Gravity.CENTER);
         button.setPadding(dp(16),0,dp(16),0);button.setMinWidth(dp(132));
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(Accent.colour());
+        pill.setColor(restartRoles.primary);
         pill.setCornerRadius(dp(24));
         button.setMinHeight(dp(48));
         button.setFocusable(true);
@@ -4230,6 +4331,7 @@ public class SettingsActivity extends Activity {
      * as well as the pink, and white letters on either of those are unreadable.
      */
     private int onAccent() {
+        if (skin != null) return ProfileM3.rolesFor(skin.page).onPrimary;
         int colour = Accent.colour();
         int red = (colour >> 16) & 0xFF, green = (colour >> 8) & 0xFF, blue = colour & 0xFF;
         int brightness = (red * 299 + green * 587 + blue * 114) / 1000;

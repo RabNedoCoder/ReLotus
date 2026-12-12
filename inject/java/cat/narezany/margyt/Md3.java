@@ -69,6 +69,10 @@ final class Md3 {
 
     private static boolean on(int which) {
         if (Version.LITE) return false;
+        if (FrutigerAero.isEnabled()) {
+            if (which == ICONS) return FrutigerAero.iconsEnabled();
+            return true;
+        }
         Boolean known = ON[which];
         if (known != null) return known;
         Context context = Margy.context();
@@ -265,14 +269,25 @@ final class Md3 {
                 }
             }
             if (kind == CARD && button > 0f && wide > 0f) {
-                // the column is centred on its icons, which is not the middle of the slot
+                // centre strictly on the icon's visual centre; only clamp against the real screen edge
                 float[] at = where();
                 if (at != null) {
                     box.left = at[0] - wide / 2f;
                     box.right = at[0] + wide / 2f;
                     if (head >= 0f) box.top = at[1] - button - head;
                     View slot = host == null ? null : host.get();
-                    if (gap >= 0f && slot != null) box.bottom = box.top + slot.getHeight() - gap + reach;
+                    if (slot != null) {
+                        float unit = slot.getResources().getDisplayMetrics().density;
+                        int[] loc = new int[2];
+                        slot.getLocationOnScreen(loc);
+                        float screenMax = slot.getResources().getDisplayMetrics().widthPixels - 4f * unit - loc[0];
+                        if (box.right > screenMax) {
+                            float dx = box.right - screenMax;
+                            box.left -= dx;
+                            box.right -= dx;
+                        }
+                        if (gap >= 0f) box.bottom = box.top + slot.getHeight() - gap + reach;
+                    }
                 }
             }
             if (kind == DISC) {
@@ -297,8 +312,22 @@ final class Md3 {
                     // Material 3: while pressed, a round icon button becomes squarer
                     float corner = radius * 0.4f;
                     canvas.drawRoundRect(x - radius, y - radius, x + radius, y + radius, corner, corner, paint);
+                    if (FrutigerAero.isEnabled()) {
+                        box.set(x - radius, y - radius, x + radius, y + radius);
+                        edge.rewind();
+                        edge.addRoundRect(box, corner, corner, android.graphics.Path.Direction.CW);
+                        FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
+                                FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
+                    }
                 } else {
                     canvas.drawCircle(x, y, radius, paint);
+                    if (FrutigerAero.isEnabled()) {
+                        box.set(x - radius, y - radius, x + radius, y + radius);
+                        edge.rewind();
+                        edge.addOval(box, android.graphics.Path.Direction.CW);
+                        FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
+                                FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
+                    }
                 }
             } else if (kind == CARD && (foot >= 0f && foot != radius || morph > 0f || button > 0f)) {
                 // Material 3: what is on is a circle; the corners run from the group's to full, with a smooth step
@@ -312,6 +341,10 @@ final class Md3 {
                 edge.rewind();
                 edge.addRoundRect(box, corners, android.graphics.Path.Direction.CW);
                 canvas.drawPath(edge, paint);
+                if (FrutigerAero.isEnabled() && box.width() > 6f && box.height() > 6f) {
+                    FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
+                            FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
+                }
                 if (button > 0f && pressed) {
                     // Material 3's pressed state: a layer of the content's colour, over the section and cut to its shape
                     buttonPaint.setColor(0x24FFFFFF);
@@ -320,6 +353,12 @@ final class Md3 {
             } else {
                 float round = kind == PILL ? box.height() / 2f : radius;
                 canvas.drawRoundRect(box, round, round, paint);
+                if (FrutigerAero.isEnabled() && box.width() > 6f && box.height() > 6f) {
+                    edge.rewind();
+                    edge.addRoundRect(box, round, round, android.graphics.Path.Direction.CW);
+                    FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
+                            FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
+                }
             }
             if (kind == CARD && button > 0f && squares) drawButton(canvas);
         }
@@ -344,11 +383,12 @@ final class Md3 {
                 if (now != null) centre = now;
             }
             if (centre == null || on == null || centre.getWidth() <= 0) return null;
-            float x = centre.getWidth() / 2f, y = centre.getHeight() / 2f;
+            float x = centre.getPaddingLeft() + (centre.getWidth() - centre.getPaddingLeft() - centre.getPaddingRight()) / 2f;
+            float y = centre.getPaddingTop() + (centre.getHeight() - centre.getPaddingTop() - centre.getPaddingBottom()) / 2f;
             View step = centre;
             for (int i = 0; i < 6 && step != null && step != on; i++) {
-                x += step.getLeft();
-                y += step.getTop();
+                x += step.getLeft() + step.getTranslationX();
+                y += step.getTop() + step.getTranslationY();
                 Object parent = step.getParent();
                 step = parent instanceof View ? (View) parent : null;
             }
@@ -595,24 +635,17 @@ final class Md3 {
      * accent stirred into a dark grey.
      */
     private static int tonal(Context context) {
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            try {
-                return context.getColor(android.R.color.system_accent2_700) | 0xFF000000;
-            } catch (Throwable ignored) {
-                // no dynamic colours here
-            }
-        }
-        return NavBar.mix(0xFF1D1B20, Accent.colour() | 0xFF000000, 0.25f) | 0xFF000000;
+        return ProfileM3.rolesFor(0xFF000000).high | 0xFF000000;
     }
 
-    /** A disc over a video: dark whatever the theme, and mostly there. */
+    /** Opaque Material 3 tonal surface container for feed cards, right rail, and top bar. */
     private static int overVideo() {
-        return (NavBar.mix(0xFF17161B, Accent.colour() | 0xFF000000, 0.10f) & 0x00FFFFFF) | 0x99000000;
+        return ProfileM3.rolesFor(0xFF000000).container | 0xFF000000;
     }
 
-    /** The chosen one of a group that lies over a video. */
+    /** Opaque Material 3 secondary container for active top-bar pill. */
     private static int chosenOverVideo() {
-        return (NavBar.mix(0xFF17161B, Accent.colour() | 0xFF000000, 0.45f) & 0x00FFFFFF) | 0xE6000000;
+        return ProfileM3.rolesFor(0xFF000000).secondary | 0xFF000000;
     }
 
     // ---------------------------------------------------- the feed's buttons
@@ -856,12 +889,7 @@ final class Md3 {
             flatten(slot, true, true);
             // the column is wider than the button it is the background of, and a view's
             // background is cut at its edge unless what holds it lets it draw outside
-            Object holder = slot.getParent();
-            for (int i = 0; i < 3 && holder instanceof ViewGroup; i++) {
-                ((ViewGroup) holder).setClipChildren(false);
-                ((ViewGroup) holder).setClipToPadding(false);
-                holder = ((ViewGroup) holder).getParent();
-            }
+            unclip(slot);
             // TikTok sets the icons 32 dp in from the edge; the column needs more room than that on each side
             slot.setTranslationX(part(SHIFT) ? -COLUMN_SHIFT * slot.getResources().getDisplayMetrics().density : 0f);
             boolean first = true, last = true;
@@ -874,16 +902,16 @@ final class Md3 {
             // the slot is as wide as a touch counts and flush with the screen: the column is drawn
             // round the icon's own place, which is what the button is centred on too
             card.right = 8f * unit;
-            card.wide = 72f * unit;
+            card.wide = 56f * unit;
             card.top = 0f;
-            card.head = 4f * unit;
-            card.gap = 2f * unit;
-            card.reach = last ? 5f * unit : 0f;
+            card.head = first ? 1.5f * unit : 0f;
+            card.gap = 2.5f * unit;
+            card.reach = (first ? 1.5f * unit : 0f) + (last ? 1.5f * unit : 0f);
             card.bottom = last ? 4f * unit : 0f;
-            card.ends(first ? 27f * unit : 8f * unit, last ? 22f * unit : 8f * unit);
+            card.ends(first ? 26f * unit : 8f * unit, last ? 26f * unit : 8f * unit);
             card.around = picture == null ? null : new WeakReference<View>(picture);
             card.host = new WeakReference<View>(slot);
-            card.button = 21f * unit;
+            card.button = 20f * unit;
             card.squares = false;
             card.buttonCorner = 15f * unit;
             card.buttonPressed = 9f * unit;
@@ -950,6 +978,10 @@ final class Md3 {
             Rect box = getBounds();
             if (box.isEmpty()) return;
             sample();
+            if (FrutigerAero.isEnabled() && FrutigerAero.iconsEnabled()) {
+                AeroIcons.drawFeedIcon(canvas, which, vivid, box);
+                return;
+            }
             int saved = canvas.save();
             // Google leaves more room round an icon than TikTok does
             float grown = 1.14f, side = Math.min(box.width(), box.height()) * grown;
@@ -995,14 +1027,108 @@ final class Md3 {
      * as before. Looked at again before every frame, because a tap on the
      * heart swaps the holder for another.
      */
+    /** Wraps non-Tux drawables (e.g. Like & Bookmark Lottie views) so all 4 feed icons render in 3D Frutiger Aero. */
+    private static final class AeroFeedDrawable extends Drawable implements Drawable.Callback {
+        final int which;
+        final Drawable wrapped;
+        private int alpha = 255;
+
+        AeroFeedDrawable(int which, Drawable wrapped) {
+            this.which = which;
+            this.wrapped = wrapped;
+            wrapped.setCallback(this);
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            super.onBoundsChange(bounds);
+            wrapped.setBounds(bounds);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect box = getBounds();
+            if (box.isEmpty()) return;
+            if (!FrutigerAero.isEnabled() || !FrutigerAero.iconsEnabled()) {
+                wrapped.setBounds(box);
+                wrapped.draw(canvas);
+                return;
+            }
+            boolean active = isActive();
+            int saved = alpha < 255 ? canvas.saveLayerAlpha(box.left, box.top, box.right, box.bottom, alpha) : -1;
+            AeroIcons.drawFeedIcon(canvas, which, active, box);
+            if (saved >= 0) canvas.restoreToCount(saved);
+        }
+
+        boolean isActive() {
+            if (which != 0 && which != 2) return false;
+            Rect box = getBounds();
+            if (wrapped == null || box.isEmpty()) return false;
+            if (SAMPLE == null) {
+                SAMPLE = android.graphics.Bitmap.createBitmap(24, 24, android.graphics.Bitmap.Config.ARGB_8888);
+                SAMPLER = new Canvas(SAMPLE);
+            }
+            SAMPLE.eraseColor(0);
+            int saved = SAMPLER.save();
+            try {
+                Rect wb = wrapped.getBounds();
+                if (wb.isEmpty()) {
+                    wrapped.setBounds(box);
+                    wb = wrapped.getBounds();
+                }
+                SAMPLER.scale(24f / Math.max(1, wb.width()), 24f / Math.max(1, wb.height()));
+                SAMPLER.translate(-wb.left, -wb.top);
+                wrapped.draw(SAMPLER);
+            } catch (Throwable ignored) {
+                return false;
+            } finally {
+                SAMPLER.restoreToCount(saved);
+            }
+            int hits = 0;
+            for (int y = 2; y < 24; y += 2) {
+                for (int x = 2; x < 24; x += 2) {
+                    int px = SAMPLE.getPixel(x, y);
+                    if ((px >>> 24) < 110) continue;
+                    int r = (px >> 16) & 255, g = (px >> 8) & 255, b = px & 255;
+                    int hi = Math.max(r, Math.max(g, b));
+                    int lo = Math.min(r, Math.min(g, b));
+                    // Liked heart (red or any LotusTok accent) and saved bookmark (gold or accent)
+                    // are saturated; unliked/unsaved TikTok icons are pure white/gray.
+                    if (hi - lo > 65) hits++;
+                    if (hits >= 6) return true;
+                }
+            }
+            return false;
+        }
+
+        @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
+        @Override public void scheduleDrawable(Drawable who, Runnable what, long when) { scheduleSelf(what, when); }
+        @Override public void unscheduleDrawable(Drawable who, Runnable what) { unscheduleSelf(what); }
+        @Override public void setAlpha(int a) { alpha = a; wrapped.setAlpha(a); }
+        @Override public void setColorFilter(ColorFilter f) { wrapped.setColorFilter(f); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public int getIntrinsicWidth() { return wrapped.getIntrinsicWidth(); }
+        @Override public int getIntrinsicHeight() { return wrapped.getIntrinsicHeight(); }
+    }
+
     private static void icon(View view, int which, int depth) {
         if (view == null || depth > 5 || which < 0 || which >= GLYPHS.length) return;
         if (view instanceof android.widget.ImageView) {
             android.widget.ImageView image = (android.widget.ImageView) view;
             Drawable shown = image.getDrawable();
             if (shown == null || shown == view.getTag(PICTURE)) return;
+            if (!shown.getClass().getName().equals(TUX_ICON)) {
+                if (FrutigerAero.isEnabled() && FrutigerAero.iconsEnabled() && !(shown instanceof AeroFeedDrawable)) {
+                    AeroFeedDrawable aero = new AeroFeedDrawable(which, shown);
+                    aero.setBounds(shown.getBounds());
+                    image.setImageDrawable(aero);
+                    view.setTag(PICTURE, aero);
+                } else {
+                    view.setTag(PICTURE, shown);
+                }
+                return;
+            }
             view.setTag(PICTURE, shown);
-            if (!shown.getClass().getName().equals(TUX_ICON)) return;
             try {
                 if (!tuxAsked) {
                     tuxAsked = true;
@@ -1063,6 +1189,7 @@ final class Md3 {
         if (!(picture instanceof android.widget.ImageView)) return false;
         Drawable shown = ((android.widget.ImageView) picture).getDrawable();
         if (shown == null) return false;
+        if (shown instanceof AeroFeedDrawable) return ((AeroFeedDrawable) shown).isActive();
         Rect at = shown.getBounds();
         if (at.isEmpty()) return false;
         // the icon is painted small, off the screen, and looked at: a colour of its own is a button that is on
@@ -1079,13 +1206,15 @@ final class Md3 {
         } finally {
             SAMPLER.restoreToCount(saved);
         }
+        int hits = 0;
         for (int y = 0; y < 24; y += 2) {
             for (int x = 0; x < 24; x += 2) {
                 int seen = SAMPLE.getPixel(x, y);
                 if (android.graphics.Color.alpha(seen) < 160) continue;
                 int high = Math.max(android.graphics.Color.red(seen), Math.max(android.graphics.Color.green(seen), android.graphics.Color.blue(seen)));
                 int low = Math.min(android.graphics.Color.red(seen), Math.min(android.graphics.Color.green(seen), android.graphics.Color.blue(seen)));
-                if (high - low > 70) return true;
+                if (high - low > 70) hits++;
+                if (hits >= 6) return true;
             }
         }
         return false;
@@ -1292,7 +1421,7 @@ final class Md3 {
                     int chosen = chosenIn(strip);
                     if (chosen != feedChosen) {
                         feedChosen = chosen;
-                        pills(strip, part(TABS), 2f, 13f, CHOSEN_OVER_VIDEO);
+                        pills(strip, part(TABS), 2f, 9f, CHOSEN_OVER_VIDEO);
                     }
                     // TikTok gives the line its colour back when the feed under it changes
                     underline(strip, false);
@@ -1304,19 +1433,70 @@ final class Md3 {
             return true;
         }
 
+        private static final int AERO_BG_TAG = 0x7e0c0441;
+
+        private static void dressAeroSurface(View target, boolean fullBackdrop) {
+            if (target == null || !FrutigerAero.isEnabled()) return;
+            int style = FrutigerAero.backdropStyle();
+            if (style == FrutigerAero.BACKDROP_NONE) return;
+            int bg = Themes.background();
+            int accent = Accent.colour();
+            int key = (style << 24) ^ (FrutigerAero.bubblesEnabled() ? 0x55AA : 0) ^ accent ^ bg;
+            Object kept = target.getTag(AERO_BG_TAG);
+            if (kept instanceof Integer && ((Integer) kept).intValue() == key) return;
+            target.setTag(AERO_BG_TAG, Integer.valueOf(key));
+            if (fullBackdrop) {
+                target.setBackground(FrutigerAero.backdropDrawable(bg, accent, FrutigerAero.isDark(bg)));
+            } else {
+                float r = 22f * target.getResources().getDisplayMetrics().density;
+                target.setBackground(FrutigerAero.glassDrawable(bg, new float[]{r, r, r, r, 0f, 0f, 0f, 0f}));
+            }
+        }
+
+        private static void dressCommentAero(View edit) {
+            android.view.ViewParent p = edit.getParent();
+            boolean inComments = false;
+            View sheet = null;
+            View inputBar = p instanceof View ? (View) p : null;
+            for (int i = 0; i < 12 && p instanceof View; i++) {
+                View v = (View) p;
+                String cn = v.getClass().getName().toLowerCase(java.util.Locale.ROOT);
+                if (cn.contains("comment")) inComments = true;
+                if (inComments && v.getHeight() > edit.getResources().getDisplayMetrics().heightPixels * 0.45f) {
+                    sheet = v;
+                    break;
+                }
+                p = v.getParent();
+            }
+            if (!inComments) return;
+            if (inputBar != null) {
+                float r = 22f * edit.getResources().getDisplayMetrics().density;
+                int key = 0x5A000000 ^ Accent.colour() ^ FrutigerAero.glossStrength();
+                Object kept = inputBar.getTag(AERO_BG_TAG);
+                if (!(kept instanceof Integer) || ((Integer) kept).intValue() != key) {
+                    inputBar.setTag(AERO_BG_TAG, Integer.valueOf(key));
+                    inputBar.setBackground(FrutigerAero.glassDrawable(Themes.background(), r));
+                }
+            }
+            if (sheet != null) dressAeroSurface(sheet, false);
+        }
+
         private void visit(View view, int depth, boolean inProfile) {
             if (view == null || depth > 45 || view.getVisibility() != View.VISIBLE) return;
             int id = view.getId();
             if (id != View.NO_ID && id != 0) {
                 if (id == feedLeft || id == feedSearch) {
-                    disc(view, part(DISCS), OVER_VIDEO, 19f);
+                    disc(view, part(DISCS), OVER_VIDEO, 20f);
                     return;
                 }
                 if (id == feedTop && view instanceof ViewGroup) {
                     FeedHide.top((ViewGroup) view);
                     feedTop((ViewGroup) view);
                 }
-                if (id == profileRoot) inProfile = true;
+                if (id == profileRoot) {
+                    inProfile = true;
+                    dressAeroSurface(view, true);
+                }
                 if (id == profileTabs && view instanceof ViewGroup) {
                     tabStrip((ViewGroup) view);
                     return;
@@ -1332,6 +1512,9 @@ final class Md3 {
             }
             int kind = kind(view);
             if (kind == K_PAGER) return;  // a video and everything on it: the buttons beside it come another way
+            if (FrutigerAero.isEnabled() && view instanceof android.widget.EditText) {
+                dressCommentAero(view);
+            }
             if (kind == K_ROW) {
                 Object parent = view.getParent();
                 if (parent instanceof ViewGroup) {
@@ -1393,8 +1576,17 @@ final class Md3 {
                 return;
             }
             float unit = row.getResources().getDisplayMetrics().density;
+            window.setHorizontalFadingEdgeEnabled(false);
+            window.setFadingEdgeLength(0);
+            if (inner != null) {
+                inner.setHorizontalFadingEdgeEnabled(false);
+                inner.setFadingEdgeLength(0);
+            }
+            strip.setHorizontalFadingEdgeEnabled(false);
+            strip.setFadingEdgeLength(0);
             Shape capsule = wear(window, PILL);
-            capsule.top = capsule.bottom = 9f * unit;
+            capsule.top = capsule.bottom = 5f * unit;
+            capsule.left = capsule.right = 0f;
             capsule.dress(window, OVER_VIDEO);
             if (feedTabs.get() != strip) {
                 feedTabs = new WeakReference<ViewGroup>(strip);
@@ -1446,6 +1638,7 @@ final class Md3 {
     /** A pill on the tab that is chosen, and nothing on the others. */
     private static void pills(ViewGroup strip, boolean on, float sides, float ends, int role) {
         float unit = strip.getResources().getDisplayMetrics().density;
+        ProfileM3.Roles feedRoles = (on && role == CHOSEN_OVER_VIDEO) ? ProfileM3.rolesFor(0xFF000000) : null;
         for (int i = 0; i < strip.getChildCount(); i++) {
             View tab = strip.getChildAt(i);
             if (tab.isSelected() && on) {
@@ -1453,9 +1646,23 @@ final class Md3 {
                 pill.left = pill.right = sides * unit;
                 pill.top = pill.bottom = ends * unit;
                 pill.dress(tab, role);
+                if (feedRoles != null) tintTabText(tab, feedRoles.onSecondary, 0);
             } else {
                 strip(tab);
+                if (feedRoles != null) tintTabText(tab, feedRoles.variant, 0);
             }
+        }
+    }
+
+    private static void tintTabText(View v, int color, int depth) {
+        if (v == null || depth > 5) return;
+        if (v instanceof android.widget.TextView) {
+            ((android.widget.TextView) v).setTextColor(color);
+            return;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) tintTabText(g.getChildAt(i), color, depth + 1);
         }
     }
 

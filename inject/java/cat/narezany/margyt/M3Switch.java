@@ -47,13 +47,12 @@ public final class M3Switch extends View {
 
     private void palette(boolean light) {
         lightSurface = light;
-        if (light) {
-            trackOff = 0xFFE4E4E7; outlineOff = 0xFF8A8A92; thumbOff = 0xFF6E6E76;
-            trackOn = 0xFF111111;  thumbOn = 0xFFFFFFFF;
-        } else {
-            trackOff = 0xFF181818; outlineOff = 0xFFBDBDBD; thumbOff = 0xFFFFFFFF;
-            trackOn = 0xFFFFFFFF;  thumbOn = 0xFF000000;
-        }
+        ProfileM3.Roles r = ProfileM3.rolesFor(light ? 0xFFFFFFFF : 0xFF000000);
+        trackOn = r.primary;
+        thumbOn = r.onPrimary;
+        trackOff = r.surfaceHighest;
+        outlineOff = r.outline;
+        thumbOff = r.outline;
     }
 
     private boolean checked;
@@ -69,12 +68,13 @@ public final class M3Switch extends View {
     }
 
     public void colours(int accent, int off, int surface) {
-        // The accent and the OS colours are ignored on purpose; only how light
-        // the card is matters.
-        float luma = (0.299f * Color.red(surface) + 0.587f * Color.green(surface)
-                + 0.114f * Color.blue(surface)) / 255f;
-        boolean light = luma > 0.55f;
-        if (light != lightSurface) palette(light);
+        ProfileM3.Roles r = ProfileM3.rolesFor(surface);
+        lightSurface = !r.dark;
+        trackOn = r.primary;
+        thumbOn = r.onPrimary;
+        trackOff = r.surfaceHighest;
+        outlineOff = r.outline;
+        thumbOff = r.outline;
         invalidate();
     }
 
@@ -172,7 +172,7 @@ public final class M3Switch extends View {
 
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
-        setMeasuredDimension(dp(28), dp(28));
+        setMeasuredDimension(dp(TRACK_WIDTH), dp(TRACK_HEIGHT));
     }
 
     private final android.graphics.Path tick = new android.graphics.Path();
@@ -200,38 +200,45 @@ public final class M3Switch extends View {
         blob.close();
     }
 
-    /** A round indicator: an empty ring when off, a turning accent cookie with a drawn check when on. */
+    /** Authentic Material 3 52x32 switch using real Monet roles (or glossy Aero pill when Frutiger Aero is enabled). */
     @Override
     protected void onDraw(Canvas canvas) {
-        float cx = getWidth() / 2f, cy = getHeight() / 2f, r = dp(12f);
-        int accent = Accent.colour();
-        int ink = (Color.red(accent) * 299 + Color.green(accent) * 587 + Color.blue(accent) * 114) / 1000 > 150 ? 0xFF111111 : 0xFFFFFFFF;
-        float eased = position * position * (3f - 2f * position);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(2f));
-        paint.setColor(withAlpha(outlineOff, Math.round(190 * (1f - eased))));
-        canvas.drawCircle(cx, cy, r - dp(1f), paint);
-        if (position > 0f) {
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(withAlpha(accent, Math.round(255 * eased)));
-            cookie(cx, cy, r * (0.82f + 0.18f * eased), eased, 45f * eased);
-            canvas.drawPath(blob, paint);
-            tick.reset();
-            tick.moveTo(cx - dp(5.2f), cy + dp(0.6f));
-            tick.lineTo(cx - dp(1.7f), cy + dp(4f));
-            tick.lineTo(cx + dp(5.2f), cy - dp(3.4f));
-            measure.setPath(tick, false);
-            tickPart.reset();
-            measure.getSegment(0f, measure.getLength() * Math.max(0f, Math.min(1f, (position - 0.25f) / 0.75f)), tickPart, true);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(2.2f));
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setColor(ink);
-            canvas.drawPath(tickPart, paint);
-            paint.setStrokeCap(Paint.Cap.BUTT);
+        float w = getWidth(), h = getHeight();
+        float unit = getResources().getDisplayMetrics().density;
+        float t = position * position * (3f - 2f * position);
+        if (FrutigerAero.isEnabled()) {
+            box.set(unit, unit, w - unit, h - unit);
+            float r = box.height() / 2f;
+            blob.reset();
+            blob.addRoundRect(box, r, r, android.graphics.Path.Direction.CW);
+            int trackCol = blend(0xFF0A243A, FrutigerAero.SKY_ACCENT, t);
+            FrutigerAero.drawGlassPanel(canvas, blob, box, trackCol, Accent.colour(), t < 0.5f, 0.95f);
+            float thumbR = (9.5f + 2.5f * t) * unit;
+            float x = (15f + (37f - 15f) * t) * unit;
+            int orbCol = t > 0.5f ? FrutigerAero.AQUA_GLOW : 0xFFB8DCED;
+            FrutigerAero.drawGlassOrb(canvas, x, h / 2f, thumbR, orbCol, 1f);
+            return;
         }
+        // Track: blends surfaceContainerHighest (off) -> primary (on)
         paint.setStyle(Paint.Style.FILL);
+        paint.setColor(blend(trackOff | 0xFF000000, trackOn | 0xFF000000, t));
+        paint.setAlpha(255);
+        canvas.drawRoundRect(0f, 0f, w, h, h / 2f, h / 2f, paint);
+        // Off-state 2dp outline stroke
+        if (t < 0.99f) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2f * unit);
+            paint.setColor(outlineOff | 0xFF000000);
+            paint.setAlpha(Math.round(255f * (1f - t)));
+            canvas.drawRoundRect(unit, unit, w - unit, h - unit, h / 2f - unit, h / 2f - unit, paint);
+        }
+        // Thumb: 16dp (radius 8dp) off -> 24dp (radius 12dp) on
+        float radius = (8f + 4f * t) * unit;
+        float x = (16f + (36f - 16f) * t) * unit;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(blend(thumbOff | 0xFF000000, thumbOn | 0xFF000000, t));
+        paint.setAlpha(255);
+        canvas.drawCircle(x, h / 2f, radius, paint);
     }
 
     private static int withAlpha(int colour, int alpha) {

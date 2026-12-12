@@ -84,6 +84,9 @@ final class SettingsHome {
         out.add(new Pin("loading", "palette", Text.LOADING_SHAPES, Loading::isEnabled, Loading::setEnabled));
         out.add(new Pin("corners", "image", Text.ROUND_CARDS, Corners::isEnabled, Corners::setEnabled));
         out.add(new Pin("navcapsule", "tune", Text.NAV_CAPSULE, NavBar::isEnabled, NavBar::setEnabled));
+        out.add(new Pin("md3settings", "tune", Local.of("Настройки и меню TikTok в стиле Material 3"), TikTokSettingsM3::isEnabled, TikTokSettingsM3::setEnabled));
+        out.add(new Pin("md3icons_color", "palette", Local.of("Цветные круглые значки"), TikTokSettingsM3::colorfulIcons, TikTokSettingsM3::setColorfulIcons));
+        out.add(new Pin("minimal_feed", "visibility_off", Local.of("Минималистичная лента"), MinimalFeed::isEnabled, MinimalFeed::setEnabled));
         all = out;
         return out;
     }
@@ -252,6 +255,7 @@ final class SettingsHome {
         private final Pin pin;
         private final ProfileM3.Roles r;
         private final GradientDrawable back = new GradientDrawable();
+        private FrutigerAero.GlassBoxDrawable aeroBack;
         private final ImageView icon;
         private final TextView name;
         private final Switch toggle;
@@ -265,15 +269,20 @@ final class SettingsHome {
             this.pin = pin;
             this.r = r;
             float unit = context.getResources().getDisplayMetrics().density;
-            onBack = card(r.primary);
-            onInk = readableOn(onBack);
-            offBack = r.high;
+            onBack = r.high;
+            onInk = r.ink;
+            offBack = r.container;
             offInk = r.ink;
             setOrientation(VERTICAL);
             int pad = Math.round(16f * unit);
             setPadding(pad, pad, pad, pad);
             back.setCornerRadius(28f * unit);
-            setBackground(back);
+            if (FrutigerAero.isEnabled()) {
+                aeroBack = FrutigerAero.glassDrawable(offBack, 28f * unit);
+                setBackground(aeroBack);
+            } else {
+                setBackground(back);
+            }
             setClickable(true);
             setContentDescription(pin.title);
 
@@ -325,22 +334,25 @@ final class SettingsHome {
 
         private void paint(float t) {
             ArgbEvaluator blend = new ArgbEvaluator();
-            back.setColor((Integer) blend.evaluate(t, offBack, onBack));
+            int bg = (Integer) blend.evaluate(t, offBack, onBack);
+            if (aeroBack != null) aeroBack.setBaseColor(bg);
+            else back.setColor(bg);
             int ink = (Integer) blend.evaluate(t, offInk, onInk);
             name.setTextColor(ink);
+            int iconInk = (Integer) blend.evaluate(t, r.variant, r.primary);
             Drawable glyph = icon.getDrawable();
-            if (glyph != null) glyph.setColorFilter(ink, android.graphics.PorterDuff.Mode.SRC_IN);
-            toggle.set(t, (Integer) blend.evaluate(t, offInk, onInk), (Integer) blend.evaluate(t, r.outline, onBack), onBack);
+            if (glyph != null) glyph.setColorFilter(iconInk, android.graphics.PorterDuff.Mode.SRC_IN);
+            toggle.set(t, r.primary, r.onPrimary, r.surfaceHighest, r.outline);
             icon.invalidate();
         }
     }
 
-    /** The switch of the design: a white track and a dot of the card's colour when on, an outlined track when off. */
+    /** Authentic Material 3 switch: primary track + onPrimary thumb when on, surfaceHighest track + outline border/thumb when off. */
     private static final class Switch extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float unit;
         private float t;
-        private int track, outline, thumbOn, thumbOff;
+        private int trackOn, thumbOn, trackOff, outlineOff;
 
         Switch(Context context, float unit) {
             super(context);
@@ -348,34 +360,53 @@ final class SettingsHome {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
-        /** Where it is (0 off, 1 on), the track when on, the outline and thumb when off, the thumb when on. */
-        void set(float t, int trackOn, int outlineOff, int thumb) {
+        void set(float t, int trackOn, int thumbOn, int trackOff, int outlineOff) {
             this.t = t;
-            this.track = trackOn;
-            this.outline = outlineOff;
-            this.thumbOn = thumb;
+            this.trackOn = trackOn;
+            this.thumbOn = thumbOn;
+            this.trackOff = trackOff;
+            this.outlineOff = outlineOff;
             invalidate();
         }
 
+        private final Path aeroPath = new Path();
+        private final android.graphics.RectF aeroBox = new android.graphics.RectF();
+
         @Override protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
-            // the track: filled when on, a line round it when off
+            if (FrutigerAero.isEnabled()) {
+                aeroBox.set(unit, unit, w - unit, h - unit);
+                float r = aeroBox.height() / 2f;
+                aeroPath.rewind();
+                aeroPath.addRoundRect(aeroBox, r, r, Path.Direction.CW);
+                int trackCol = blend(0xFF0A243A, FrutigerAero.SKY_ACCENT, t);
+                FrutigerAero.drawGlassPanel(canvas, aeroPath, aeroBox, trackCol, Accent.colour(), t < 0.5f, 0.95f);
+                float thumbR = (9.5f + 2.5f * t) * unit;
+                float x = (15f + (37f - 15f) * t) * unit;
+                int orbCol = t > 0.5f ? FrutigerAero.AQUA_GLOW : 0xFFB8DCED;
+                FrutigerAero.drawGlassOrb(canvas, x, h / 2f, thumbR, orbCol, 1f);
+                return;
+            }
+            // M3 track: smoothly blends surfaceContainerHighest (off) -> primary (on)
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(blend(0x00000000 | (track & 0xFFFFFF), track, t));
-            paint.setAlpha(Math.round(255 * t));
-            canvas.drawRoundRect(0, 0, w, h, h / 2, h / 2, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2f * unit);
-            paint.setColor(outline);
-            paint.setAlpha(Math.round(255 * (1f - t)));
-            canvas.drawRoundRect(unit, unit, w - unit, h - unit, h / 2 - unit, h / 2 - unit, paint);
-            // the thumb: 16dp when off, 24dp when on
-            float radius = (8f + 4f * t) * unit;
-            float x = (14f + (36f - 14f) * t) * unit;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(blend(outline | 0xFF000000, thumbOn | 0xFF000000, t));
+            paint.setColor(blend(trackOff | 0xFF000000, trackOn | 0xFF000000, t));
             paint.setAlpha(255);
-            canvas.drawCircle(x, h / 2, radius, paint);
+            canvas.drawRoundRect(0, 0, w, h, h / 2f, h / 2f, paint);
+            // M3 off-state 2dp outline stroke
+            if (t < 0.99f) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2f * unit);
+                paint.setColor(outlineOff | 0xFF000000);
+                paint.setAlpha(Math.round(255f * (1f - t)));
+                canvas.drawRoundRect(unit, unit, w - unit, h - unit, h / 2f - unit, h / 2f - unit, paint);
+            }
+            // M3 thumb: 16dp (radius 8dp) when off -> 24dp (radius 12dp) when on
+            float radius = (8f + 4f * t) * unit;
+            float x = (16f + (36f - 16f) * t) * unit;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(blend(outlineOff | 0xFF000000, thumbOn | 0xFF000000, t));
+            paint.setAlpha(255);
+            canvas.drawCircle(x, h / 2f, radius, paint);
         }
 
         private static int blend(int a, int b, float t) {
@@ -440,17 +471,22 @@ final class SettingsHome {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setMinimumHeight(Math.round(80f * unit));
             row.setPadding(Math.round(12f * unit), Math.round(12f * unit), Math.round(16f * unit), Math.round(12f * unit));
-            GradientDrawable back = new GradientDrawable();
-            back.setColor(r.container);
             float big = 28f * unit, small = 8f * unit;
             boolean first = i == 0, last = i == list.size() - 1;
             float top = first ? big : small, bottom = last ? big : small;
-            back.setCornerRadii(new float[] {top, top, top, top, bottom, bottom, bottom, bottom});
-            row.setBackground(back);
+            float[] rowRadii = new float[] {top, top, top, top, bottom, bottom, bottom, bottom};
+            if (FrutigerAero.isEnabled()) {
+                row.setBackground(FrutigerAero.glassDrawable(r.container, rowRadii));
+            } else {
+                GradientDrawable back = new GradientDrawable();
+                back.setColor(r.container);
+                back.setCornerRadii(rowRadii);
+                row.setBackground(back);
+            }
             row.setClickable(true);
             row.setContentDescription(section.title + ". " + section.note);
 
-            int[] pair = pairs[i % 3];
+            int[] pair = TikTokSettingsM3.badgeColors(r, i);
             double[] shape = SHAPES[i % SHAPES.length];
             FrameLayout box = new FrameLayout(context);
             box.setBackground(new Blob(shape, pair[0]));
@@ -515,6 +551,18 @@ final class SettingsHome {
         @Override public void draw(Canvas canvas) {
             int side = Math.min(getBounds().width(), getBounds().height());
             if (side == 0) return;
+            if (FrutigerAero.isEnabled()) {
+                float cx = getBounds().exactCenterX();
+                float cy = getBounds().exactCenterY();
+                FrutigerAero.drawGlassOrb(canvas, cx, cy, side * 0.46f, paint.getColor(), 1f);
+                return;
+            }
+            if (TikTokSettingsM3.colorfulIcons()) {
+                float cx = getBounds().exactCenterX();
+                float cy = getBounds().exactCenterY();
+                canvas.drawCircle(cx, cy, side * 0.46f, paint);
+                return;
+            }
             if (made != side) {
                 made = side;
                 path.reset();
@@ -542,9 +590,9 @@ final class SettingsHome {
     }
 
     private static int onOf(ProfileM3.Roles r, int which) {
-        int container = containerOf(r, which);
-        int tone = which == 0 ? r.primary : which == 1 ? NavBar.mix(r.ink, r.primary, 0.20f) : r.error;
-        return NavBar.readable(which == 2 ? NavBar.mix(r.ink, r.tertiaryContainer, 0.10f) : tone, container, r.ink, 4.5f);
+        if (which == 0) return r.onPrimaryContainer;
+        if (which == 1) return r.onSecondary;
+        return r.onTertiaryContainer;
     }
 
     // ------------------------------------------------------------------ the foot
@@ -571,12 +619,17 @@ final class SettingsHome {
         LinearLayout button = new LinearLayout(context);
         button.setOrientation(LinearLayout.HORIZONTAL);
         button.setGravity(Gravity.CENTER);
-        GradientDrawable back = new GradientDrawable();
-        back.setColor(r.secondary);
         float big = 28f * unit, small = 8f * unit;
-        back.setCornerRadii(first ? new float[] {big, big, small, small, small, small, big, big}
-                : new float[] {small, small, big, big, big, big, small, small});
-        button.setBackground(back);
+        float[] btnRadii = first ? new float[] {big, big, small, small, small, small, big, big}
+                : new float[] {small, small, big, big, big, big, small, small};
+        if (FrutigerAero.isEnabled()) {
+            button.setBackground(FrutigerAero.glassDrawable(r.secondary, btnRadii));
+        } else {
+            GradientDrawable back = new GradientDrawable();
+            back.setColor(r.secondary);
+            back.setCornerRadii(btnRadii);
+            button.setBackground(back);
+        }
         button.setClickable(true);
         ImageView icon = new ImageView(context);
         if (glyph != null) icon.setImageDrawable(glyph);

@@ -36,7 +36,7 @@ final class DesignPreview extends View {
             DIM = 8, AUTHOR = 9, INBOX = 10, CHAT = 11;
 
     private static final int F_FEED = 0, F_ICONS = 1, F_CAPSULE = 2, F_ROUND = 3, F_SHAPES = 4, F_WAVE = 5, F_DIM = 6,
-            F_THEME = 7, F_FLAG = 8, F_DATES = 9, F_BADGES = 10, F_INBOX = 11, F_TIMES = 12, F_PROFILE = 13, F_COUNT = 14;
+            F_THEME = 7, F_FLAG = 8, F_DATES = 9, F_BADGES = 10, F_INBOX = 11, F_TIMES = 12, F_PROFILE = 13, F_AERO = 14, F_COUNT = 15;
 
     /** The phone everything is drawn on, in dp. */
     private static final float PHONE_W = 360f;
@@ -167,6 +167,7 @@ final class DesignPreview extends View {
                 case F_INBOX: return Md3.isOn(Md3.KEY_INBOX);
                 case F_TIMES: return MessageTimes.enabled();
                 case F_PROFILE: return Flags.isOn(Flags.KEY_NEW_PROFILE);
+                case F_AERO: return FrutigerAero.isEnabled();
                 default: return Loading.isEnabled();
             }
         } catch (Throwable ignored) {
@@ -351,13 +352,20 @@ final class DesignPreview extends View {
                 clip.addRoundRect(box, new float[]{rt, rt, rt, rt, rb, rb, rb, rb}, Path.Direction.CW);
                 fill(alpha(0xB3202328, c));
                 canvas.drawPath(clip, paint);
+                if (eased[F_AERO] > 0.01f) {
+                    FrutigerAero.drawGlassOverlay(canvas, clip, box, accent, true, eased[F_AERO] * c);
+                }
             }
             if (t > 0.01f) {
                 // the round icon: a tonal circle in the accent
                 fill(alpha((accent & 0xFFFFFF) | 0xFF000000, 0.42f * t));
                 canvas.drawCircle(rx, y0 + 18f, 17f, paint);
             }
-            glyph(canvas, i, rx, y0 + 18f, 26f, 0xFFFFFFFF);
+            if (eased[F_AERO] > 0.5f && FrutigerAero.iconsEnabled()) {
+                AeroIcons.drawFeedIconAt(canvas, i, i == 0, rx, y0 + 18f, 28f);
+            } else {
+                glyph(canvas, i, rx, y0 + 18f, 26f, 0xFFFFFFFF);
+            }
             text(canvas, counts[i], rx, y0 + 44f, 12f, 0xFFFFFFFF, true, Paint.Align.CENTER);
         }
 
@@ -391,6 +399,11 @@ final class DesignPreview extends View {
             box.set(4f, 653f, 275f, 722f);
             fill(0x99121620);
             canvas.drawRoundRect(box, 16f, 16f, paint);
+            if (eased[F_AERO] > 0.01f) {
+                shape.rewind();
+                shape.addRoundRect(box, 16f, 16f, Path.Direction.CW);
+                FrutigerAero.drawGlassOverlay(canvas, shape, box, accent, true, eased[F_AERO]);
+            }
             if (FeedHide.shown(6)) {
                 float used = text(canvas, fit(name(), 16f, true, 130f), 14f, 677f, 16f, 0xFFFFFFFF, true, Paint.Align.LEFT);
                 text(canvas, "24 " + Local.of("дня назад"), 14f + used + 10f, 677f, 14f, 0xBBFFFFFF, false, Paint.Align.LEFT);
@@ -442,24 +455,43 @@ final class DesignPreview extends View {
                 text(canvas, names[i], cx, 806f, 10f, alpha(on, f), i == 0, Paint.Align.CENTER);
             }
         }
-        if (n > 0.01f && NavBar.style() == NavBar.GLASS) {
-            // One iOS capsule: equal tabs, labels, and a glass drop over the chosen one.
+        if (n > 0.01f && (NavBar.style() == NavBar.GLASS || NavBar.style() == NavBar.AERO)) {
+            boolean aeroBar = NavBar.style() == NavBar.AERO || eased[F_AERO] > 0.01f;
+            // One translucent capsule: equal tabs, labels, and a glass/aqua drop over the chosen one.
             box.set(16f, 764f, 344f, 812f);
-            fill(alpha(0xBBDDE5EF, n * 0.36f));
-            canvas.drawRoundRect(box, 24f, 24f, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1.1f);
-            paint.setColor(alpha(0xFFFFFFFF, n * 0.48f));
-            canvas.drawRoundRect(box, 24f, 24f, paint);
-            paint.setStyle(Paint.Style.FILL);
+            if (aeroBar) {
+                shape.rewind();
+                shape.addRoundRect(box, 24f, 24f, Path.Direction.CW);
+                FrutigerAero.drawGlassPanel(canvas, shape, box, 0xFF102438, accent, true, n);
+            } else {
+                fill(alpha(0xBBDDE5EF, n * 0.36f));
+                canvas.drawRoundRect(box, 24f, 24f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(1.1f);
+                paint.setColor(alpha(0xFFFFFFFF, n * 0.48f));
+                canvas.drawRoundRect(box, 24f, 24f, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
             box.set(22f, 768f, 81f, 808f);
-            fill(alpha(accent, n * 0.40f));
-            canvas.drawRoundRect(box, 20f, 20f, paint);
+            if (aeroBar) {
+                shape.rewind();
+                shape.addRoundRect(box, 20f, 20f, Path.Direction.CW);
+                FrutigerAero.drawGlassPanel(canvas, shape, box, accent, accent, false, n * 0.78f);
+            } else {
+                fill(alpha(accent, n * 0.40f));
+                canvas.drawRoundRect(box, 20f, 20f, paint);
+            }
             float[] tabX = {51f, 115f, 180f, 245f, 310f};
             String[] labels = {Local.of("Главная"), Local.of("Друзья"), "", Local.of("Входящие"), Local.of("Профиль")};
+            boolean aeroIcons = aeroBar && FrutigerAero.iconsEnabled();
             for (int i = 0; i < tabX.length; i++) {
                 float x = tabX[i];
-                if (i == 0) house(canvas, x, 781f, 20f, alpha(0xFFFFFFFF, n));
+                if (aeroIcons && i != 4) {
+                    int navKind = i == 0 ? AeroIcons.NAV_HOME : i == 1 ? AeroIcons.NAV_FRIENDS
+                            : i == 2 ? AeroIcons.NAV_CREATE : AeroIcons.NAV_INBOX;
+                    float sz = i == 2 ? 26f : 21f;
+                    AeroIcons.drawNavIcon(canvas, navKind, i == 0 || i == 2, x - sz / 2f, (i == 2 ? 788f : 781f) - sz / 2f, sz);
+                } else if (i == 0) house(canvas, x, 781f, 20f, alpha(0xFFFFFFFF, n));
                 else if (i == 4) avatar(canvas, x, 781f, 10f, 0xFFFFFFFF, 0f);
                 else glyph(canvas, i == 1 ? 4 : i == 2 ? 7 : 5, x, 781f, 20f,
                         alpha(0xFFFFFFFF, n) | 0xFF000000);
@@ -636,24 +668,27 @@ final class DesignPreview extends View {
         canvas.drawRect(0, 0, w, span(), paint);
         int body = skin.text;
 
-        fill(accent);
+        ProfileM3.Roles roles = ProfileM3.rolesFor(skin.page);
+        int mPrimary = roles.primary;
+        int mOnPrimary = roles.onPrimary;
+        fill(mPrimary);
         box.set(14f, 16f, 160f, 52f);
         canvas.drawRoundRect(box, 18f, 18f, paint);
-        text(canvas, Local.of("Подписаться"), 87f, 39f, 14f, 0xFFFFFFFF, true, Paint.Align.CENTER);
+        text(canvas, Local.of("Подписаться"), 87f, 39f, 14f, mOnPrimary, true, Paint.Align.CENTER);
 
         // two tabs, the open one underlined
         text(canvas, Local.of("Подписки"), 190f, 38f, 15f, alpha(body, 0.55f), false, Paint.Align.LEFT);
         float used = text(canvas, Local.of("Для вас"), 270f, 38f, 15f, body, true, Paint.Align.LEFT);
-        fill(accent);
+        fill(mPrimary);
         box.set(270f, 46f, 270f + used, 49f);
         canvas.drawRoundRect(box, 1.5f, 1.5f, paint);
 
-        // a switch that is on
-        fill(accent);
-        box.set(14f, 70f, 66f, 96f);
-        canvas.drawRoundRect(box, 13f, 13f, paint);
-        fill(0xFFFFFFFF);
-        canvas.drawCircle(53f, 83f, 9f, paint);
+        // an authentic M3 switch that is on
+        fill(mPrimary);
+        box.set(14f, 67f, 66f, 99f);
+        canvas.drawRoundRect(box, 16f, 16f, paint);
+        fill(mOnPrimary);
+        canvas.drawCircle(50f, 83f, 12f, paint);
         text(canvas, Local.of("Включено"), 78f, 88f, 14f, body, false, Paint.Align.LEFT);
 
         // a link and a number that is liked

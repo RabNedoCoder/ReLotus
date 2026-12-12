@@ -112,40 +112,86 @@ final class ProfileM3 {
 
     /** Material 3's roles, for the page a view lies on. */
     static final class Roles {
-        int ground, ink, primary, onPrimary, container, high, secondary, onSecondary, variant, outline;
-        int tertiaryContainer, error, primaryContainer;
+        int ground, ink, primary, onPrimary, container, high, surfaceHighest, secondary, onSecondary, variant, outline, outlineVariant;
+        int secondaryLight, onSecondaryLight, tertiaryLight, onTertiaryLight;
+        int tertiaryContainer, onTertiaryContainer, error, primaryContainer, onPrimaryContainer;
         boolean dark;
+    }
+
+    static void clearRolesCache() {
+        ROLES_CACHE.clear();
     }
 
     static Roles roles(View view) {
         return rolesFor(Md3.behind(view) | 0xFF000000);
     }
 
-    /** The same roles for a page of this colour. */
+    /** The same roles for a page of this colour, backed by Android's Monet engine when active. */
     static Roles rolesFor(int ground) {
-        long key = ((long) ground << 32) | (Accent.colour() & 0xFFFFFFFFL);
+        boolean monetOn = Monet.available();
+        boolean themeMat = Themes.isMaterial();
+        int flags = (monetOn ? 1 : 0) | (themeMat ? 2 : 0);
+        long key = ((long) (ground ^ (flags * 0x9E3779B9)) << 32) | (Accent.colour() & 0xFFFFFFFFL);
         Roles cached = ROLES_CACHE.get(key);
         if (cached != null) return cached;
         Roles r = new Roles();
         r.ground = ground | 0xFF000000;
-        r.ink = Md3.ink(r.ground);
         r.dark = NavBar.bright(r.ground) < 0.5f;
-        r.primary = Accent.colour() | 0xFF000000;
+
+        Monet.Scheme m = monetOn ? Monet.scheme(r.dark) : null;
+        if (m != null) {
+            if (themeMat) {
+                r.ground = r.dark ? m.surface : m.surfaceLow;
+            }
+            r.ink = m.onSurface;
+            r.primary = m.primary;
+            r.onPrimary = m.onPrimary;
+            r.primaryContainer = m.primaryContainer;
+            r.onPrimaryContainer = m.onPrimaryContainer;
+            r.container = r.dark ? m.surfaceContainer : m.surfaceLowest;
+            r.high = m.surfaceHigh;
+            r.surfaceHighest = m.surfaceHighest;
+            r.secondaryLight = m.secondaryLight;
+            r.onSecondaryLight = m.onSecondaryLight;
+            r.secondary = m.secondaryContainer;
+            r.onSecondary = m.onSecondaryContainer;
+            r.tertiaryLight = m.tertiaryLight;
+            r.onTertiaryLight = m.onTertiaryLight;
+            r.tertiaryContainer = m.tertiaryContainer;
+            r.onTertiaryContainer = m.onTertiaryContainer;
+            r.variant = m.onSurfaceVariant;
+            r.outline = m.outline;
+            r.outlineVariant = m.outlineVariant;
+            r.error = m.error;
+            ROLES_CACHE.put(key, r);
+            return r;
+        }
+
+        r.ink = Md3.ink(r.ground);
+        int rawAccent = Accent.colour() | 0xFF000000;
+        r.primary = r.dark ? NavBar.mix(rawAccent, 0xFFFFFFFF, 0.34f) : NavBar.mix(rawAccent, 0xFF000000, 0.16f);
         r.onPrimary = NavBar.contrast(0xFFFFFFFF, r.primary) >= NavBar.contrast(0xFF161823, r.primary)
-                ? 0xFFFFFFFF : 0xFF161823;
+                ? 0xFFFFFFFF : NavBar.mix(rawAccent, 0xFF000000, 0.72f);
         r.container = NavBar.mix(r.ground, r.ink, r.dark ? 0.055f : 0.045f);
         r.high = NavBar.mix(r.ground, r.ink, r.dark ? 0.10f : 0.07f);
-        r.secondary = NavBar.mix(r.ground, r.primary, r.dark ? 0.30f : 0.17f);
-        r.primaryContainer = NavBar.mix(r.ground, r.primary, r.dark ? 0.38f : 0.26f);
-        r.onSecondary = NavBar.readable(NavBar.mix(r.ink, r.primary, 0.20f), r.secondary, r.ink, 4.5f);
+        r.surfaceHighest = NavBar.mix(r.ground, r.ink, r.dark ? 0.16f : 0.11f);
+        r.secondary = NavBar.mix(r.ground, rawAccent, r.dark ? 0.30f : 0.17f);
+        r.primaryContainer = NavBar.mix(r.ground, rawAccent, r.dark ? 0.34f : 0.22f);
+        r.onPrimaryContainer = NavBar.readable(NavBar.mix(r.ink, rawAccent, 0.18f), r.primaryContainer, r.ink, 4.5f);
+        r.onSecondary = NavBar.readable(NavBar.mix(r.ink, rawAccent, 0.20f), r.secondary, r.ink, 4.5f);
         r.variant = NavBar.readable(NavBar.mix(r.ground, r.ink, r.dark ? 0.72f : 0.74f), r.ground, r.ink, 4.5f);
-        r.outline = NavBar.mix(r.ground, r.ink, r.dark ? 0.26f : 0.20f);
-        // the tertiary of the accent: its hue turned a fifth of the way round the wheel, as Material 3 derives it
+        r.outline = NavBar.mix(r.ground, r.ink, r.dark ? 0.48f : 0.42f);
+        r.outlineVariant = NavBar.mix(r.ground, r.ink, r.dark ? 0.22f : 0.18f);
         float[] hsv = new float[3];
-        android.graphics.Color.colorToHSV(r.primary, hsv);
+        android.graphics.Color.colorToHSV(rawAccent, hsv);
         hsv[0] = (hsv[0] + 60f) % 360f;
         int tertiary = android.graphics.Color.HSVToColor(hsv) | 0xFF000000;
+        r.secondaryLight = NavBar.mix(rawAccent, 0xFFFFFFFF, 0.44f);
+        r.onSecondaryLight = NavBar.mix(rawAccent, 0xFF000000, 0.72f);
+        r.tertiaryLight = NavBar.mix(tertiary, 0xFFFFFFFF, 0.42f);
+        r.onTertiaryLight = NavBar.mix(tertiary, 0xFF000000, 0.72f);
         r.tertiaryContainer = NavBar.mix(r.ground, tertiary, r.dark ? 0.32f : 0.24f);
+        r.onTertiaryContainer = NavBar.readable(NavBar.mix(r.ink, tertiary, 0.18f), r.tertiaryContainer, r.ink, 4.5f);
         r.error = r.dark ? 0xFFF2B8B5 : 0xFFB3261E;
         ROLES_CACHE.put(key, r);
         return r;
@@ -292,7 +338,10 @@ final class ProfileM3 {
         }
     }
 
-    private static GradientDrawable fill(int colour, float[] radii) {
+    private static android.graphics.drawable.Drawable fill(int colour, float[] radii) {
+        if (FrutigerAero.isEnabled()) {
+            return FrutigerAero.glassDrawable(colour, radii);
+        }
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(colour);
         shape.setCornerRadii(radii);
@@ -495,7 +544,7 @@ final class ProfileM3 {
                 boolean ours = v.getTag(ICON) != null;
                 if (!ours && !(v.getBackground() instanceof android.graphics.drawable.InsetDrawable)) continue;
                 v.setTag(ICON, Boolean.TRUE);
-                if (!(v.getBackground() instanceof RippleDrawable)) v.setBackground(ripple(r.ink, null, true));
+                if (!(v.getBackground() instanceof RippleDrawable)) v.setBackground(ripple(r.primary, null, true));
                 size(v, dp(unit, 48f), dp(unit, 48f));
                 pad(v, dp(unit, 12f), dp(unit, 12f), dp(unit, 12f), dp(unit, 12f));
                 tint(v, r.variant);

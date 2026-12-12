@@ -71,4 +71,25 @@ def with_mod(sources):
     if 'Names.' in everything:
         sources.setdefault('cat/narezany/margyt/Names.java', doubles['cat/narezany/margyt/Names.java'])
         sources.setdefault('android/util/SparseArray.java', doubles['android/util/SparseArray.java'])
+    if 'FrutigerAero.' in everything:
+        sources.setdefault('cat/narezany/margyt/FrutigerAero.java',
+                           'package cat.narezany.margyt;final class FrutigerAero{'
+                           'static final int SKY_ACCENT=0xFF00A8E8,AQUA_GLOW=0xFF5CE1FF;'
+                           'static boolean isEnabled(){return false;}'
+                           'static boolean iconsEnabled(){return false;}'
+                           'static boolean isDark(int c){return true;}'
+                           'static int blend(int a,int b,float t){return a;}'
+                           'static int withAlpha(int c,int a){return c;}'
+                           'static int aeroTint(int c){return c;}'
+                           'static void drawTileGlassOverlay(android.graphics.Canvas cv,android.graphics.Path p,android.graphics.RectF b,int c){}'
+                           'static void drawGlassOverlay(android.graphics.Canvas cv,android.graphics.Path p,android.graphics.RectF b,int a,boolean d,float s){}'
+                           'static void drawGlassPanel(android.graphics.Canvas cv,android.graphics.Path p,android.graphics.RectF b,int bc,int a,boolean d,float s){}'
+                           'static void drawGlassOrb(android.graphics.Canvas cv,float x,float y,float r,int a,float p){}}')
+    if 'AeroIcons.' in everything:
+        sources.setdefault('cat/narezany/margyt/AeroIcons.java',
+                           'package cat.narezany.margyt;final class AeroIcons{'
+                           'static final int NAV_HOME=0,NAV_FRIENDS=1,NAV_CREATE=2,NAV_INBOX=3,NAV_PROFILE=4;'
+                           'static void drawFeedIcon(android.graphics.Canvas cv,int w,boolean a,android.graphics.Rect b){}'
+                           'static void drawFeedIconAt(android.graphics.Canvas cv,int w,boolean a,float x,float y,float s){}'
+                           'static void drawNavIcon(android.graphics.Canvas cv,int k,boolean s,float l,float t,float sz){}}')
     return sources

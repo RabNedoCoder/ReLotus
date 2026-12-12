@@ -252,22 +252,23 @@ public final class FeedHide {
     /** Before each frame: what is to be hidden is hidden, and what is to be shown is given back. */
     static void frame() {
         try {
+            boolean minimal = MinimalFeed.isEnabled();
             View v = live == null ? null : live.get();
-            set(v, !shown(LIVE));
+            set(v, minimal || !shown(LIVE));
             v = search == null ? null : search.get();
-            set(v, !shown(SEARCH));
+            set(v, minimal || !shown(SEARCH));
             View[] list = tabs;
             int[] kinds = tabKinds;
             boolean every = list.length > 0;
             for (int i = 0; i < list.length && i < kinds.length; i++) {
                 // the tabs that are not known (a community, a city) go with the recommendations they are beside
-                boolean hide = !shown(kinds[i] >= 0 ? kinds[i] : FOR_YOU);
+                boolean hide = minimal || !shown(kinds[i] >= 0 ? kinds[i] : FOR_YOU);
                 set(list[i], hide);
                 if (!hide) every = false;
             }
             // with every tab gone the capsule behind them has nothing in it
             v = window == null ? null : window.get();
-            set(v, every);
+            set(v, minimal || every);
             synchronized (pages) {
                 for (Page page : pages.values()) if (page != null) enforce(page);
             }

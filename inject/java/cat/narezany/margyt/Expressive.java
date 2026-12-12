@@ -162,14 +162,17 @@ final class Expressive {
         private final Path path = new Path();
         private final RectF box = new RectF();
         private final float[] radii = new float[8];
+        private final int colour;
         private final boolean mask;
         private final boolean animate;
         private float top, bottom, pressedRadius;
         private float press;
         private boolean down;
         private ValueAnimator motion;
+        private Drawable pairedMask;
 
         Tile(int colour, float top, float bottom, float pressedRadius, boolean mask, boolean animate) {
+            this.colour = colour;
             this.top = top;
             this.bottom = bottom;
             this.pressedRadius = pressedRadius;
@@ -200,6 +203,7 @@ final class Expressive {
             if (!animate) {
                 press = target;
                 invalidateSelf();
+                if (pairedMask != null) pairedMask.invalidateSelf();
                 return;
             }
             motion = ValueAnimator.ofFloat(press, target);
@@ -208,6 +212,7 @@ final class Expressive {
             motion.addUpdateListener(a -> {
                 press = (Float) a.getAnimatedValue();
                 invalidateSelf();
+                if (pairedMask != null) pairedMask.invalidateSelf();
             });
             motion.start();
         }
@@ -226,17 +231,25 @@ final class Expressive {
             return Math.max(0f, Math.min(limit, value));
         }
 
-        @Override
-        public void draw(Canvas canvas) {
-            Rect bounds = getBounds();
-            if (bounds.isEmpty()) return;
+        Path currentPath(Rect bounds) {
             box.set(bounds);
             float[] c = corners(bounds.height());
             radii[0] = radii[1] = radii[2] = radii[3] = c[0];
             radii[4] = radii[5] = radii[6] = radii[7] = c[1];
             path.reset();
             path.addRoundRect(box, radii, Path.Direction.CW);
-            canvas.drawPath(path, paint);
+            return path;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty()) return;
+            Path p = currentPath(bounds);
+            canvas.drawPath(p, paint);
+            if (!mask && FrutigerAero.isEnabled()) {
+                FrutigerAero.drawTileGlassOverlay(canvas, p, box, colour);
+            }
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
@@ -244,12 +257,62 @@ final class Expressive {
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
-    /** A tile with a ripple clipped to its own shape. */
+    private static final class TileMask extends Drawable {
+        private final Tile source;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final RectF box = new RectF();
+        private final float[] radii = new float[8];
+
+        TileMask(Tile source) {
+            this.source = source;
+            paint.setColor(0xFFFFFFFF);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty()) return;
+            box.set(bounds);
+            float[] c = source.corners(bounds.height());
+            radii[0] = radii[1] = radii[2] = radii[3] = c[0];
+            radii[4] = radii[5] = radii[6] = radii[7] = c[1];
+            path.reset();
+            path.addRoundRect(box, radii, Path.Direction.CW);
+            canvas.drawPath(path, paint);
+        }
+
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+    }
+
+    private static final class ClippedRippleDrawable extends RippleDrawable {
+        private final Tile content;
+
+        ClippedRippleDrawable(ColorStateList color, Tile content, Drawable mask) {
+            super(color, content, mask);
+            this.content = content;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            Rect b = getBounds();
+            if (b.isEmpty()) return;
+            int save = canvas.save();
+            canvas.clipPath(content.currentPath(b));
+            super.draw(canvas);
+            canvas.restoreToCount(save);
+        }
+    }
+
+    /** A tile with a ripple strictly clipped to its live-animated rounded shape on every frame. */
     static Drawable tile(Context context, int fill, int ripple, float top, float bottom, float pressed) {
         boolean animate = Motion.enabled(context);
-        return new RippleDrawable(ColorStateList.valueOf(ripple),
-                new Tile(fill, top, bottom, pressed, false, animate),
-                new Tile(0xFFFFFFFF, top, bottom, pressed, true, false));
+        Tile content = new Tile(fill, top, bottom, pressed, false, animate);
+        TileMask mask = new TileMask(content);
+        content.pairedMask = mask;
+        return new ClippedRippleDrawable(ColorStateList.valueOf(ripple), content, mask);
     }
 
     // -------------------------------------------------------------- group
@@ -383,9 +446,16 @@ final class Expressive {
         protected void onDraw(Canvas canvas) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float radius = Math.min(getWidth(), getHeight()) / 2f;
-            shape(path, kind, cx, cy, radius, 1f, state * 360f / LOBES[kind]);
-            paint.setColor(mix(fillOff, fillOn, state));
-            canvas.drawPath(path, paint);
+            if (FrutigerAero.isEnabled()) {
+                FrutigerAero.drawGlassOrb(canvas, cx, cy, radius * 0.92f, mix(fillOff, fillOn, state), 1f);
+            } else if (TikTokSettingsM3.colorfulIcons()) {
+                paint.setColor(mix(fillOff, fillOn, state));
+                canvas.drawCircle(cx, cy, radius, paint);
+            } else {
+                shape(path, kind, cx, cy, radius, 1f, state * 360f / LOBES[kind]);
+                paint.setColor(mix(fillOff, fillOn, state));
+                canvas.drawPath(path, paint);
+            }
             if (glyph != null) {
                 glyph.setBounds(Math.round(cx - glyphSize / 2f), Math.round(cy - glyphSize / 2f),
                         Math.round(cx + glyphSize / 2f), Math.round(cy + glyphSize / 2f));

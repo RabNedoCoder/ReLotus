@@ -300,6 +300,11 @@ public final class Themes {
         if (context == null || Build.VERSION.SDK_INT < 31) return 0;
         try {
             boolean dark = isDark();
+            Monet.Scheme m = Monet.scheme(dark);
+            if (m != null) {
+                if (forText) return m.onSurface;
+                return dark ? m.surface : m.surfaceLow;
+            }
             int id;
             if (dark) {
                 id = forText ? android.R.color.system_neutral1_50 : android.R.color.system_neutral1_900;
@@ -1030,6 +1035,8 @@ public final class Themes {
         mode = 0;
         settled = null;
         Accent.forget();
+        Monet.clearCache();
+        ProfileM3.clearRolesCache();
     }
 
     // ------------------------------------------------------------ the store
