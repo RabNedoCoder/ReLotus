@@ -1616,7 +1616,7 @@ public final class TikTokSettingsM3 {
             if (child.getTag(SettingsRow.TAG) != null) continue;
             int h = child.getHeight();
             int w = child.getWidth();
-            if (h > 0 && h <= Math.round(18f * unit) && w > Math.round(100f * unit)
+            if (h > 0 && h <= Math.round(28f * unit) && w > Math.round(80f * unit)
                     && firstLabelText(child, 0).isEmpty()
                     && (!(child instanceof ViewGroup) || (findLeadingIcon((ViewGroup) child, unit, 0) == null && !hasSwitchInside((ViewGroup) child, unit, 0)))) {
                 kind[i] = 3;
@@ -1632,6 +1632,11 @@ public final class TikTokSettingsM3 {
         // Remove RecyclerView/PowerList ItemDecorations (outer card borders & separator lines) behind modular cards
         if (isRecycler && !inDrawer) {
             clearRecyclerItemDecorations(group);
+        }
+        if (isLinear && !inDrawer) {
+            android.widget.LinearLayout ll = (android.widget.LinearLayout) group;
+            ll.setShowDividers(android.widget.LinearLayout.SHOW_DIVIDER_NONE);
+            ll.setDividerDrawable(null);
         }
 
         // Clear flat rounded card background on the section container (and wrapper parents) so modular rows don't sit inside a second card frame
@@ -1668,7 +1673,17 @@ public final class TikTokSettingsM3 {
             }
             if (kind[i] == 2) {
                 tintHeaderTexts(child, r.primary, 0);
+                if (!inDrawer) {
+                    child.setBackgroundTintList(null);
+                    child.setBackgroundColor(Color.TRANSPARENT);
+                    if (child instanceof ViewGroup) {
+                        clearThinDividersInside((ViewGroup) child, unit, 0);
+                    }
+                }
                 continue;
+            }
+            if (kind[i] == 0 && !inDrawer && child instanceof ViewGroup) {
+                clearThinDividersInside((ViewGroup) child, unit, 0);
             }
             if (kind[i] == 1) {
                 boolean first = true;
@@ -1780,13 +1795,38 @@ public final class TikTokSettingsM3 {
     }
 
     private static void clearDividerTree(View v, int depth) {
-        if (v == null || depth > 2) return;
+        if (v == null || depth > 4) return;
         v.setBackgroundTintList(null);
         v.setBackgroundColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 23 && v.getForeground() != null) {
+            v.setForeground(null);
+        }
+        if (v instanceof ImageView) {
+            ((ImageView) v).setImageDrawable(null);
+        }
+        v.setAlpha(0f);
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
                 clearDividerTree(g.getChildAt(i), depth + 1);
+            }
+        }
+    }
+
+    private static void clearThinDividersInside(ViewGroup parent, float unit, int depth) {
+        if (parent == null || depth > 4) return;
+        int maxH = Math.round(6f * unit);
+        int minW = Math.round(80f * unit);
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View c = parent.getChildAt(i);
+            if (c.getVisibility() != View.VISIBLE) continue;
+            if (c instanceof TextView || c instanceof Checkable) continue;
+            int h = c.getHeight();
+            int w = c.getWidth();
+            if (h > 0 && h <= maxH && w >= minW && firstLabelText(c, 0).isEmpty()) {
+                clearDividerTree(c, 0);
+            } else if (c instanceof ViewGroup) {
+                clearThinDividersInside((ViewGroup) c, unit, depth + 1);
             }
         }
     }
@@ -1980,6 +2020,7 @@ public final class TikTokSettingsM3 {
                 centerChildVertically(leading);
             }
             centerRowLabels(rowGroup, leading);
+            clearThinDividersInside(rowGroup, unit, 0);
         }
     }
 

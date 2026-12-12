@@ -690,16 +690,36 @@ class Build:
         # thing on the home screen
         label = LABEL
 
-        names = []
-        for index, (key, _label) in enumerate(self.ICONS):
-            path = "res/margyt/%s.png" % key
-            with open(self._icon_files()[index], "rb") as handle:
-                apk.add(path, handle.read())
-            names.append((key, path))
+        layer_entries = [
+            ("empty_fg", "res/margyt/empty_fg.xml"),
+            ("bloom_mark", "res/margyt/bloom_mark.xml"),
+        ]
+        apk.add("res/margyt/empty_fg.xml", bloom.foreground())
+        apk.add("res/margyt/bloom_mark.xml", bloom.mark())
+        fg_id = (bloom.LAYERS << 24) | (1 << 16) | 0
+        mark_id = (bloom.LAYERS << 24) | (1 << 16) | 1
 
-        extended = resadd.add_files(arsc.build(), self.ICON_PACKAGE, "mipmap", names)
-        self.detail("%d icons added to the resource table as package 0x%02X"
-                    % (len(names), self.ICON_PACKAGE))
+        adaptive_entries = []
+        for index, (key, _label) in enumerate(self.ICONS):
+            legacy_path = "res/margyt/%s.png" % key
+            bg_path = "res/margyt/%s_adaptive.png" % key
+            xml_path = "res/margyt/%s_adaptive.xml" % key
+            icon_file = self._icon_files()[index]
+            with open(icon_file, "rb") as handle:
+                apk.add(legacy_path, handle.read())
+            apk.add(bg_path, _adaptive_layer_png(icon_file))
+            bg_id = (bloom.LAYERS << 24) | (1 << 16) | len(layer_entries)
+            layer_entries.append(("%s_bg" % key, bg_path))
+            apk.add(xml_path, bloom.adaptive_xml(bg_id, fg_id, mark_id))
+            adaptive_entries.append((key, legacy_path, xml_path))
+
+        table = resadd.add_files(arsc.build(), bloom.LAYERS, "drawable",
+                                 layer_entries, "margyt.layers")
+        extended = resadd.add_adaptive_icons(
+            table, self.ICON_PACKAGE, adaptive_entries, "margyt.icons", sdk=bloom.SDK
+        )
+        self.detail("%d adaptive icons added to the resource table as package 0x%02X"
+                    % (len(adaptive_entries), self.ICON_PACKAGE))
 
         # Re:lotus's own icon is TikTok's own icon resource, redrawn in place: it is
         # adaptive with a monochrome layer for themed icons, and an id of the app's
@@ -993,6 +1013,27 @@ def _chunked(encoded: str) -> str:
     """
     pieces = [encoded[at:at + 20000] for at in range(0, len(encoded), 20000)]
     return "{" + ", ".join('"%s"' % piece for piece in pieces) + "}"
+
+
+
+def _adaptive_layer_png(path: str, size: int = 432, safe: int = 288) -> bytes:
+    """Build a full-bleed 108dp adaptive icon background layer PNG.
+
+    Fills the 432x432 canvas with the icon's own corner background color and
+    centers the artwork inside the 72dp (288px) safe zone so Android launchers
+    render a full-bleed circle/squircle with zero white legacy border.
+    """
+    import io
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    bg = im.getpixel((2, 2))
+    canvas = Image.new("RGB", (size, size), bg)
+    inner = im.resize((safe, safe), Image.LANCZOS)
+    offset = (size - safe) // 2
+    canvas.paste(inner, (offset, offset))
+    buf = io.BytesIO()
+    canvas.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
 
 
 def _thumbnail(path: str) -> str:
