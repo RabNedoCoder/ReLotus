@@ -788,10 +788,9 @@ public final class Themes {
             }
         }
 
-        // Backgrounds only. Text colours are already answered where the app
-        // sets them, in their thousands, and repainting them here as well
-        // collapsed two colours that were close into one: the labels under the
-        // last row of the share sheet came out the colour of the sheet.
+        if (isDark()) {
+            fixDarkActionContrast(view);
+        }
 
         if (view instanceof android.view.ViewGroup) {
             android.view.ViewGroup group = (android.view.ViewGroup) view;
@@ -810,6 +809,142 @@ public final class Themes {
      * arriving, because one of these fires many times a second while anything
      * is moving.
      */
+
+    private static final int CONTRAST_TAG = 0x4D617272;
+    private static android.graphics.Bitmap iconSampleBmp;
+    private static android.graphics.Canvas iconSampleCanvas;
+
+    /**
+     * Fixes dark-on-dark monochrome icons and invisible dark labels in dark-themed
+     * bottom sheets (such as the Share sheet's bottom action row), without touching
+     * colourful app/social icons or dark text on light buttons.
+     */
+    private static void fixDarkActionContrast(View view) {
+        try {
+            int ink = text() | 0xFF000000;
+            if (NavBar.bright(ink) < 0.55f) ink = 0xFFF5ECEB;
+            if (view instanceof android.widget.TextView) {
+                android.widget.TextView tv = (android.widget.TextView) view;
+                int tc = tv.getCurrentTextColor();
+                if ((tc >>> 24) < 128) return;
+                int r = (tc >> 16) & 255, g = (tc >> 8) & 255, b = tc & 255;
+                int hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b));
+                if (hi > 85 || hi - lo > 40) return; // already light or colourful
+                if (hasLightSurface(tv, 3)) return; // dark text on a light button/pill
+                int ground = Md3.behind(tv);
+                if (ground != 0 && NavBar.bright(ground) >= 0.30f) return;
+                tv.setTextColor(ink);
+                return;
+            }
+            if (view instanceof android.widget.ImageView) {
+                android.widget.ImageView iv = (android.widget.ImageView) view;
+                if (iv.getDrawable() == null) return;
+                float unit = iv.getResources().getDisplayMetrics().density;
+                int w = iv.getWidth(), h = iv.getHeight();
+                if (w < Math.round(14f * unit) || w > Math.round(64f * unit)
+                        || h < Math.round(14f * unit) || h > Math.round(64f * unit)) return;
+                if (!onDarkCircle(iv, unit)) return;
+                Object done = iv.getTag(CONTRAST_TAG);
+                if (done instanceof Integer && ((Integer) done).intValue() == ink) return;
+                if (isDarkMonochromeIcon(iv)) {
+                    iv.setTag(CONTRAST_TAG, Integer.valueOf(ink));
+                    if (iv.getClass().getName().equals("com.bytedance.tux.icon.TuxIconView")) {
+                        try {
+                            iv.getClass().getMethod("setTintColor", int.class).invoke(iv, ink);
+                        } catch (Throwable ignored) {}
+                    }
+                    iv.setColorFilter(ink, android.graphics.PorterDuff.Mode.SRC_IN);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static boolean hasLightSurface(View view, int maxUp) {
+        View cur = view;
+        for (int i = 0; i <= maxUp && cur != null; i++) {
+            int bg = solidBgOf(cur);
+            if (bg != 0) return NavBar.bright(bg) >= 0.35f;
+            android.view.ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return false;
+    }
+
+    private static boolean onDarkCircle(View iv, float unit) {
+        View cur = iv;
+        for (int i = 0; i <= 2 && cur != null; i++) {
+            int bg = solidBgOf(cur);
+            if (bg != 0) {
+                int w = cur.getWidth(), h = cur.getHeight();
+                if (NavBar.bright(bg) < 0.30f
+                        && w >= Math.round(32f * unit) && w <= Math.round(68f * unit)
+                        && Math.abs(w - h) <= Math.round(10f * unit)) {
+                    return true;
+                }
+                return false;
+            }
+            android.view.ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return false;
+    }
+
+    private static int solidBgOf(View v) {
+        android.graphics.drawable.Drawable bg = v.getBackground();
+        if (bg == null) return 0;
+        if (bg instanceof android.graphics.drawable.ColorDrawable) {
+            int c = ((android.graphics.drawable.ColorDrawable) bg).getColor();
+            return (c >>> 24) >= 120 ? c : 0;
+        }
+        if (bg instanceof android.graphics.drawable.GradientDrawable && Build.VERSION.SDK_INT >= 24) {
+            android.content.res.ColorStateList csl = ((android.graphics.drawable.GradientDrawable) bg).getColor();
+            if (csl != null) {
+                int c = csl.getDefaultColor();
+                return (c >>> 24) >= 120 ? c : 0;
+            }
+        }
+        if (bg instanceof android.graphics.drawable.ShapeDrawable) {
+            int c = ((android.graphics.drawable.ShapeDrawable) bg).getPaint().getColor();
+            return (c >>> 24) >= 120 ? c : 0;
+        }
+        return 0;
+    }
+
+    private static boolean isDarkMonochromeIcon(android.widget.ImageView iv) {
+        android.graphics.drawable.Drawable d = iv.getDrawable();
+        if (d == null) return false;
+        android.graphics.Rect b = d.getBounds();
+        if (b.isEmpty()) return false;
+        if (iconSampleBmp == null) {
+            iconSampleBmp = android.graphics.Bitmap.createBitmap(16, 16, android.graphics.Bitmap.Config.ARGB_8888);
+            iconSampleCanvas = new android.graphics.Canvas(iconSampleBmp);
+        }
+        iconSampleBmp.eraseColor(0);
+        int saved = iconSampleCanvas.save();
+        try {
+            iconSampleCanvas.scale(16f / Math.max(1, b.width()), 16f / Math.max(1, b.height()));
+            iconSampleCanvas.translate(-b.left, -b.top);
+            d.draw(iconSampleCanvas);
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            iconSampleCanvas.restoreToCount(saved);
+        }
+        int visible = 0, darkMono = 0, brightOrColor = 0;
+        for (int y = 2; y < 14; y += 2) {
+            for (int x = 2; x < 14; x += 2) {
+                int px = iconSampleBmp.getPixel(x, y);
+                if ((px >>> 24) < 100) continue;
+                visible++;
+                int r = (px >> 16) & 255, g = (px >> 8) & 255, bl = px & 255;
+                int hi = Math.max(r, Math.max(g, bl)), lo = Math.min(r, Math.min(g, bl));
+                if (hi <= 85 && hi - lo <= 35) darkMono++;
+                else brightOrColor++;
+            }
+        }
+        return visible >= 3 && darkMono >= visible - 1 && brightOrColor <= 1;
+    }
+
     public static void watch(final android.app.Activity activity) {
         if (activity == null || activity.getClass().getName().startsWith("cat.narezany.margyt.")) return;
         try {
