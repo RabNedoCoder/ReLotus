@@ -120,6 +120,27 @@ public final class FeedHide {
         return "";
     }
 
+    /** Structural fallback called by Md3 when TikTok 48+ obfuscated IDs do not match. */
+    static void topFound(ViewGroup row, View liveBtn, View searchBtn, View shelf, ViewGroup strip) {
+        try {
+            if (row != null) topRow = new WeakReference<ViewGroup>(row);
+            if (liveBtn != null) live = new WeakReference<View>(liveBtn);
+            if (searchBtn != null) search = new WeakReference<View>(searchBtn);
+            if (shelf != null) window = new WeakReference<View>(shelf);
+            if (strip != null && strip.getChildCount() > 0) {
+                tabs = new View[strip.getChildCount()];
+                tabKinds = new int[tabs.length];
+                for (int i = 0; i < tabs.length; i++) {
+                    tabs[i] = strip.getChildAt(i);
+                    tabKinds[i] = tabKind(tabs[i]);
+                }
+            }
+            frame();
+        } catch (Throwable error) {
+            Diary.detail("feed panels: topFound: " + error);
+        }
+    }
+
     /** The row of buttons and tabs over the feed, as it was found: what is in it is remembered. */
     static void top(ViewGroup row) {
         try {

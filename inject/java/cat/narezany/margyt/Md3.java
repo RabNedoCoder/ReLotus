@@ -188,6 +188,10 @@ final class Md3 {
         /** The corner of that button at rest, and while it is pressed. */
         float buttonCorner, buttonPressed;
         private final Paint buttonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        /** Optional Material 3 hairline outline for chips and tonal icon buttons. */
+        float strokeWidth;
+        int strokeColor;
+        private Paint strokePaint;
         /** What a disc is centred on, when that is not the view it is behind. */
         WeakReference<View> around;
         WeakReference<View> host;
@@ -322,6 +326,12 @@ final class Md3 {
                     // Material 3: while pressed, a round icon button becomes squarer
                     float corner = radius * 0.4f;
                     canvas.drawRoundRect(x - radius, y - radius, x + radius, y + radius, corner, corner, paint);
+                    if (strokeWidth > 0f && strokeColor != 0) {
+                        ensureStroke().setColor(strokeColor);
+                        strokePaint.setStrokeWidth(strokeWidth);
+                        float half = strokeWidth * 0.5f;
+                        canvas.drawRoundRect(x - radius + half, y - radius + half, x + radius - half, y + radius - half, corner, corner, strokePaint);
+                    }
                     if (FrutigerAero.isEnabled()) {
                         box.set(x - radius, y - radius, x + radius, y + radius);
                         edge.rewind();
@@ -331,6 +341,11 @@ final class Md3 {
                     }
                 } else {
                     canvas.drawCircle(x, y, radius, paint);
+                    if (strokeWidth > 0f && strokeColor != 0) {
+                        ensureStroke().setColor(strokeColor);
+                        strokePaint.setStrokeWidth(strokeWidth);
+                        canvas.drawCircle(x, y, Math.max(1f, radius - strokeWidth * 0.5f), strokePaint);
+                    }
                     if (FrutigerAero.isEnabled()) {
                         box.set(x - radius, y - radius, x + radius, y + radius);
                         edge.rewind();
@@ -359,8 +374,15 @@ final class Md3 {
                     canvas.drawPath(edge, buttonPaint);
                 }
             } else {
-                float round = kind == PILL ? box.height() / 2f : radius;
+                float round = kind == PILL ? (radius > 0f ? Math.min(radius, box.height() / 2f) : box.height() / 2f) : radius;
                 canvas.drawRoundRect(box, round, round, paint);
+                if (strokeWidth > 0f && strokeColor != 0 && box.width() > strokeWidth * 2f && box.height() > strokeWidth * 2f) {
+                    ensureStroke().setColor(strokeColor);
+                    strokePaint.setStrokeWidth(strokeWidth);
+                    float half = strokeWidth * 0.5f;
+                    canvas.drawRoundRect(box.left + half, box.top + half, box.right - half, box.bottom - half,
+                            Math.max(0f, round - half), Math.max(0f, round - half), strokePaint);
+                }
                 if (FrutigerAero.isEnabled() && box.width() > 6f && box.height() > 6f) {
                     edge.rewind();
                     edge.addRoundRect(box, round, round, android.graphics.Path.Direction.CW);
@@ -433,6 +455,14 @@ final class Md3 {
             return true;
         }
 
+        private Paint ensureStroke() {
+            if (strokePaint == null) {
+                strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                strokePaint.setStyle(Paint.Style.STROKE);
+            }
+            return strokePaint;
+        }
+
         @Override public void setAlpha(int alpha) {}
         @Override public void setColorFilter(ColorFilter filter) {}
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
@@ -485,7 +515,7 @@ final class Md3 {
     // ------------------------------------------------------------ the colours
 
     private static final int SHELL = 0, CHOSEN = 1, OVER_VIDEO = 2, CHOSEN_OVER_VIDEO = 3, TONAL = 4,
-            CONTAINER = 5, SECONDARY = 6;
+            CONTAINER = 5, SECONDARY = 6, CHIP_OVER_VIDEO = 7;
     /** Everything the mod has dressed, to be coloured again when what it lies on changes colour. */
     // The shape is held weakly: it is the view's own background, and a background keeps its view as
     // its callback. Held strongly here, every view ever dressed kept itself, its parents and its
@@ -596,6 +626,7 @@ final class Md3 {
     private static int colour(View view, int role) {
         if (role == OVER_VIDEO) return overVideo();
         if (role == CHOSEN_OVER_VIDEO) return chosenOverVideo();
+        if (role == CHIP_OVER_VIDEO) return chipOverVideo();
         if (role == TONAL) return tonal(view.getContext());
         // the profile's own roles: the capsule of its tabs, and the pale container of the one that is chosen
         if (role == CONTAINER) return ProfileM3.roles(view).container;
@@ -654,6 +685,11 @@ final class Md3 {
     /** Opaque Material 3 secondary container for active top-bar pill. */
     private static int chosenOverVideo() {
         return ProfileM3.rolesFor(0xFF000000).secondary | 0xFF000000;
+    }
+
+    /** Translucent Material 3 tonal surface container for unselected top-bar folder chips over video. */
+    private static int chipOverVideo() {
+        return (ProfileM3.rolesFor(0xFF000000).container & 0x00FFFFFF) | 0xC4000000;
     }
 
     // ---------------------------------------------------- the feed's buttons
@@ -957,28 +993,24 @@ final class Md3 {
     // In a square of twenty-four. The heart and the arrow are Google's Material Icons,
     // the rounded set, which is filled and as heavy as TikTok's own; the bubble and the
     // bookmark are drawn to go with them, rounder than Google's, which are nearly square.
-    private static final String LIKE = "M13.35 20.13c-.76.69-1.93.69-2.69-.01l-.11-.1C5.3 15.27 1.87 12.16 2 8.28"
-            + "c.06-1.7.93-3.33 2.34-4.29 2.64-1.8 5.9-.96 7.66 1.1 1.76-2.06 5.02-2.91 7.66-1.1 1.41.96 2.28 2.59 2.34 4.29"
-            + ".14 3.88-3.3 6.99-8.55 11.76l-.1.09z";
+    // Official Material Symbols Rounded geometry in a 24x24 viewport.
+    // Outlined states for Like and Bookmark stroke the exact same path with uniform rounded stroke
+    // so optical weight, symmetry, and silhouette match Google's Material 3 icons cleanly.
+    private static final String LIKE = "M12 20.35c-.33 0-.65-.12-.91-.35l-1.35-1.23C5.3 14.75 2.5 12.22 2.5 8.95"
+            + "C2.5 6.3 4.55 4.25 7.2 4.25c1.52 0 2.98.71 3.93 1.83L12 7.1l.87-1.02"
+            + "c.95-1.12 2.41-1.83 3.93-1.83 2.65 0 4.7 2.05 4.7 4.7"
+            + "c0 3.27-2.8 5.8-7.24 9.82l-1.35 1.23c-.26.23-.58.35-.91.35z";
     private static final String COMMENT = "M12 3C6.48 3 2 6.8 2 11.5c0 2.6 1.38 4.93 3.55 6.5-.2 1.2-.83 2.4-1.75 3.3"
             + "-.3.3-.08.8.34.76 2.1-.2 3.9-1 5.2-2.03.85.18 1.74.27 2.66.27 5.52 0 10-3.8 10-8.5S17.52 3 12 3z"
             + "M7.4 10.1c.77 0 1.4.63 1.4 1.4s-.63 1.4-1.4 1.4S6 12.27 6 11.5s.63-1.4 1.4-1.4z"
             + "M12 10.1c.77 0 1.4.63 1.4 1.4s-.63 1.4-1.4 1.4-1.4-.63-1.4-1.4.63-1.4 1.4-1.4z"
             + "M16.6 10.1c.77 0 1.4.63 1.4 1.4s-.63 1.4-1.4 1.4-1.4-.63-1.4-1.4.63-1.4 1.4-1.4z";
-    private static final String SAVE = "M7.5 3h9q2.5 0 2.5 2.5v14.1q0 1.4-1.3.85L12 18.2l-5.7 2.25Q5 21 5 19.6V5.5Q5 3 7.5 3z";
+    private static final String SAVE = "M7.5 3h9c1.1 0 2 .9 2 2v14.85c0 .72-.78 1.18-1.41.82L12 17.45"
+            + "l-5.09 3.22C6.28 21.03 5.5 20.57 5.5 19.85V5c0-1.1.9-2 2-2z";
     private static final String SHARE = "M10 9V7.41c0-.89-1.08-1.34-1.71-.71L3.7 11.29c-.39.39-.39 1.02 0 1.41l4.59 4.59"
             + "c.63.63 1.71.19 1.71-.7V14.9c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z";
-    private static final String LIKE_OUTLINE = LIKE
-            + "M12 17.85c-.22-.2-.5-.46-.83-.76C7.05 13.38 4.2 10.8 4.2 8.28"
-            + "c0-1.65 1.15-2.88 2.75-2.88 1.24 0 2.43.76 3.05 1.95.4.77 1.6.77 2 0"
-            + ".62-1.19 1.81-1.95 3.05-1.95 1.6 0 2.75 1.23 2.75 2.88"
-            + " 0 2.52-2.85 5.1-6.97 8.81-.33.3-.61.56-.83.76z";
-    private static final String SAVE_OUTLINE = SAVE
-            + "M7.5 5.2q-.3 0-.3.3v11.6l4.8-1.9 4.8 1.9V5.5q0-.3-.3-.3z";
     private static final String[] GLYPHS = {LIKE, COMMENT, SAVE, SHARE};
-    private static final String[] GLYPHS_OUTLINE = {LIKE_OUTLINE, COMMENT, SAVE_OUTLINE, SHARE};
     private static final android.graphics.Path[] DRAWN = new android.graphics.Path[GLYPHS.length];
-    private static final android.graphics.Path[] DRAWN_OUTLINE = new android.graphics.Path[GLYPHS.length];
 
     private static android.graphics.Path tracePath(String d) {
         final android.graphics.Path path = new android.graphics.Path();
@@ -1002,12 +1034,25 @@ final class Md3 {
         return known;
     }
 
-    private static android.graphics.Path glyphOutline(int which) {
-        android.graphics.Path known = DRAWN_OUTLINE[which];
-        if (known != null) return known;
-        known = tracePath(GLYPHS_OUTLINE[which]);
-        DRAWN_OUTLINE[which] = known;
-        return known;
+    private static void drawExpressiveGlyph(Canvas canvas, int which, boolean active, Paint drawPaint, int alpha) {
+        if (active) {
+            drawPaint.setStyle(Paint.Style.FILL);
+            drawPaint.setColor(activeRailInk());
+            drawPaint.setAlpha(alpha);
+            canvas.drawPath(glyph(which), drawPaint);
+        } else {
+            canvas.save();
+            canvas.scale(0.91f, 0.91f, 12f, 12f);
+            drawPaint.setStyle(Paint.Style.STROKE);
+            drawPaint.setStrokeWidth(2.05f);
+            drawPaint.setStrokeJoin(Paint.Join.ROUND);
+            drawPaint.setStrokeCap(Paint.Cap.ROUND);
+            drawPaint.setColor(0xFFFFFFFF);
+            drawPaint.setAlpha(alpha);
+            canvas.drawPath(glyph(which), drawPaint);
+            canvas.restore();
+            drawPaint.setStyle(Paint.Style.FILL);
+        }
     }
 
     private static int activeRailFill() {
@@ -1028,31 +1073,54 @@ final class Md3 {
         return (oa << 24) | (or_ << 16) | (og << 8) | ob;
     }
 
+    private static final int SLOT_INK_TAG = 0x4D617261, SLOT_TEXT_TAG = 0x4D617262;
+
     private static void tintSlotText(View view, int color, int depth) {
         if (view == null || depth > 4) return;
         if (view instanceof android.widget.TextView) {
             android.widget.TextView tv = (android.widget.TextView) view;
-            if (tv.getCurrentTextColor() != color) tv.setTextColor(color);
-            if (color != 0xFFFFFFFF) {
-                tv.setShadowLayer(0f, 0f, 0f, 0);
-            } else {
-                tv.setShadowLayer(2f, 0f, 1f, 0x66000000);
+            Object prevInk = tv.getTag(SLOT_INK_TAG);
+            if (!(prevInk instanceof Integer) || ((Integer) prevInk).intValue() != color) {
+                tv.setTag(SLOT_INK_TAG, Integer.valueOf(color));
+                if (tv.getCurrentTextColor() != color) tv.setTextColor(color);
+                if (color != 0xFFFFFFFF) {
+                    tv.setShadowLayer(0f, 0f, 0f, 0);
+                } else {
+                    tv.setShadowLayer(2f, 0f, 1f, 0x66000000);
+                }
             }
-            CharSequence cs = tv.getText();
-            int len = cs == null ? 0 : cs.length();
-            float targetSp = len >= 9 ? 10f : (len >= 7 ? 11f : 12f);
-            float scaledDensity = tv.getResources().getDisplayMetrics().scaledDensity;
-            float targetPx = targetSp * scaledDensity;
-            if (Math.abs(tv.getTextSize() - targetPx) > 0.75f) {
-                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, targetSp);
+            int g = tv.getGravity();
+            if ((g & android.view.Gravity.HORIZONTAL_GRAVITY_MASK) != android.view.Gravity.CENTER_HORIZONTAL) {
+                tv.setGravity((g & android.view.Gravity.VERTICAL_GRAVITY_MASK) | android.view.Gravity.CENTER_HORIZONTAL);
             }
             if (tv.getMaxLines() != 1) tv.setMaxLines(1);
-            tv.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
             float unit = tv.getResources().getDisplayMetrics().density;
+            int minBox = Math.round(60f * unit);
             ViewGroup.LayoutParams lp = tv.getLayoutParams();
-            if (lp != null && lp.width > 0 && lp.width < Math.round(62f * unit)) {
-                lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            if (lp != null && lp.width > 0 && lp.width < minBox) {
+                lp.width = minBox;
                 tv.setLayoutParams(lp);
+            }
+            CharSequence cs = tv.getText();
+            String txt = cs == null ? "" : cs.toString();
+            if (!txt.equals(tv.getTag(SLOT_TEXT_TAG))) {
+                tv.setTag(SLOT_TEXT_TAG, txt);
+                float scaledDensity = tv.getResources().getDisplayMetrics().scaledDensity;
+                float targetSp = 11.5f;
+                if (txt.length() >= 7) {
+                    android.text.TextPaint tp = tv.getPaint();
+                    float prevSize = tp.getTextSize();
+                    tp.setTextSize(11.5f * scaledDensity);
+                    float w = tp.measureText(txt);
+                    tp.setTextSize(prevSize);
+                    if (w > 56f * unit) {
+                        targetSp = w > 64f * unit ? 9.5f : 10.5f;
+                    }
+                }
+                float targetPx = targetSp * scaledDensity;
+                if (Math.abs(tv.getTextSize() - targetPx) > 0.75f) {
+                    tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, targetSp);
+                }
             }
             return;
         }
@@ -1090,9 +1158,7 @@ final class Md3 {
             if (which == 3) canvas.scale(-1f, 1f, side / 2f, 0f);
             canvas.scale(side / 24f, side / 24f);
             if (which == 0 || which == 2) {
-                drawPaint.setColor(vivid ? activeRailInk() : 0xFFFFFFFF);
-                drawPaint.setAlpha(paint.getAlpha());
-                canvas.drawPath(vivid ? glyph(which) : glyphOutline(which), drawPaint);
+                drawExpressiveGlyph(canvas, which, vivid, drawPaint, paint.getAlpha());
             } else {
                 canvas.drawPath(glyph(which), paint);
             }
@@ -1167,13 +1233,11 @@ final class Md3 {
                 return;
             }
             boolean active = isActive();
-            float side = Math.min(box.width(), box.height()) * 0.94f;
+            float side = Math.min(box.width(), box.height()) * 0.90f;
             int saved = canvas.save();
             canvas.translate(box.exactCenterX() - side / 2f, box.exactCenterY() - side / 2f);
             canvas.scale(side / 24f, side / 24f);
-            drawPaint.setColor(active ? activeRailInk() : 0xFFFFFFFF);
-            drawPaint.setAlpha(alpha);
-            canvas.drawPath(active ? glyph(which) : glyphOutline(which), drawPaint);
+            drawExpressiveGlyph(canvas, which, active, drawPaint, alpha);
             canvas.restoreToCount(saved);
         }
 
@@ -1227,8 +1291,8 @@ final class Md3 {
         @Override public void setAlpha(int a) { alpha = a; wrapped.setAlpha(a); }
         @Override public void setColorFilter(ColorFilter f) { wrapped.setColorFilter(f); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-        @Override public int getIntrinsicWidth() { return Math.round(34f * density); }
-        @Override public int getIntrinsicHeight() { return Math.round(34f * density); }
+        @Override public int getIntrinsicWidth() { return Math.round(32f * density); }
+        @Override public int getIntrinsicHeight() { return Math.round(32f * density); }
     }
 
     private static void icon(View view, int which, int depth) {
@@ -1454,16 +1518,19 @@ final class Md3 {
         long looked;
         boolean owed;
         /** Lists whose rows come and go without the screen being laid out. */
+        final boolean isSearch;
         WeakReference<ViewGroup> rows = new WeakReference<ViewGroup>(null), cells = new WeakReference<ViewGroup>(null);
         WeakReference<ViewGroup> tabs = new WeakReference<ViewGroup>(null), feedTabs = new WeakReference<ViewGroup>(null);
-        int rowsSeen, cellsSeen, tabChosen = -2, feedChosen = -2;
+        WeakReference<ViewGroup> searchTabs = new WeakReference<ViewGroup>(null);
+        int rowsSeen, cellsSeen, tabChosen = -2, feedChosen = -2, searchChosen = -2;
         final Runnable later = () -> {
             owed = false;
             look();
         };
 
-        Screen(View root) {
+        Screen(View root, boolean isSearch) {
             this.root = new WeakReference<View>(root);
+            this.isSearch = isSearch;
         }
 
         @Override
@@ -1550,10 +1617,21 @@ final class Md3 {
                     int chosen = chosenIn(strip);
                     if (chosen != feedChosen) {
                         feedChosen = chosen;
-                        pills(strip, part(TABS), 2f, 9f, CHOSEN_OVER_VIDEO);
+                        chips(strip, part(TABS), true);
                     }
                     // TikTok gives the line its colour back when the feed under it changes
-                    underline(strip, false);
+                    underline(strip, !part(TABS));
+                    if (part(TABS)) hideTabIndicator(strip);
+                }
+                strip = searchTabs.get();
+                if (strip != null && strip.isAttachedToWindow()) {
+                    int chosen = chosenIn(strip);
+                    if (chosen != searchChosen) {
+                        searchChosen = chosen;
+                        chips(strip, on(FEED), false);
+                    }
+                    underline(strip, !on(FEED));
+                    if (on(FEED)) hideTabIndicator(strip);
                 }
             } catch (Throwable ignored) {
                 // a list taken apart in the middle of a frame is looked at again on the next
@@ -1615,7 +1693,7 @@ final class Md3 {
             int id = view.getId();
             if (id != View.NO_ID && id != 0) {
                 if (id == feedLeft || id == feedSearch) {
-                    disc(view, part(DISCS), OVER_VIDEO, 20f);
+                    md3TopButton(view, part(DISCS));
                     return;
                 }
                 if (id == feedTop && view instanceof ViewGroup) {
@@ -1675,8 +1753,102 @@ final class Md3 {
             }
             if (view instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) view;
+                if (isSearch) {
+                    if (trySearchTabs(group)) return;
+                } else if (depth >= 2 && depth <= 16) {
+                    if (tryStructuralFeedTop(group)) return;
+                }
                 for (int i = 0; i < group.getChildCount(); i++) visit(group.getChildAt(i), depth + 1, inProfile);
             }
+        }
+
+        private boolean tryStructuralFeedTop(ViewGroup group) {
+            int count = group.getChildCount();
+            if (count < 2 || count > 8) return false;
+            float unit = group.getResources().getDisplayMetrics().density;
+            int h = group.getHeight();
+            if (h < Math.round(24f * unit) || h > Math.round(76f * unit)) return false;
+            int[] loc = new int[2];
+            group.getLocationOnScreen(loc);
+            if (loc[1] < 0 || loc[1] > Math.round(135f * unit)) return false;
+            int matched = 0;
+            for (int i = 0; i < count; i++) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE) continue;
+                String label = firstText(child, 0);
+                if (isFeedTabWord(label)) matched++;
+            }
+            if (matched < 2) return false;
+            // Walk up to the full-width top bar row that holds LIVE, tabs, and Search
+            ViewGroup window = group;
+            ViewGroup row = null;
+            int screenW = group.getResources().getDisplayMetrics().widthPixels;
+            android.view.ViewParent p = group.getParent();
+            for (int up = 0; up < 5 && p instanceof ViewGroup; up++) {
+                ViewGroup vg = (ViewGroup) p;
+                if (vg.getWidth() >= screenW * 0.78f && vg.getHeight() <= Math.round(88f * unit) && vg.getChildCount() >= 2) {
+                    row = vg;
+                    break;
+                }
+                window = vg;
+                p = vg.getParent();
+            }
+            styleFeedTabStrip(window, group);
+            if (row != null) {
+                View liveBtn = null, searchBtn = null;
+                View[] edges = new View[2];
+                findEdgeButtons(row, window, screenW, unit, loc, edges);
+                liveBtn = edges[0];
+                searchBtn = edges[1];
+                if (liveBtn != null) md3TopButton(liveBtn, part(DISCS));
+                if (searchBtn != null) md3TopButton(searchBtn, part(DISCS));
+                FeedHide.topFound(row, liveBtn, searchBtn, window, group);
+            }
+            return true;
+        }
+
+        private boolean trySearchTabs(ViewGroup group) {
+            int count = group.getChildCount();
+            if (count < 3 || count > 12) return false;
+            float unit = group.getResources().getDisplayMetrics().density;
+            int h = group.getHeight();
+            if (h < Math.round(24f * unit) || h > Math.round(68f * unit)) return false;
+            int[] loc = new int[2];
+            group.getLocationOnScreen(loc);
+            if (loc[1] < Math.round(40f * unit) || loc[1] > Math.round(220f * unit)) return false;
+            int matched = 0;
+            for (int i = 0; i < count; i++) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE) continue;
+                String label = firstText(child, 0);
+                if (isSearchTabWord(label)) matched++;
+            }
+            if (matched < 2) return false;
+            disableFade(group);
+            if (group.getParent() instanceof View) disableFade((View) group.getParent());
+            if (on(FEED)) {
+                underline(group, false);
+                hideTabIndicator(group);
+                // Hide hairline divider directly below search tab container if present
+                android.view.ViewParent p = group.getParent();
+                if (p instanceof ViewGroup && ((ViewGroup) p).getParent() instanceof ViewGroup) {
+                    ViewGroup holder = (ViewGroup) p;
+                    ViewGroup outer = (ViewGroup) holder.getParent();
+                    int idx = outer.indexOfChild(holder);
+                    if (idx >= 0 && idx + 1 < outer.getChildCount()) {
+                        View next = outer.getChildAt(idx + 1);
+                        if (!(next instanceof ViewGroup) && next.getHeight() > 0 && next.getHeight() <= Math.round(3f * unit)) {
+                            next.setAlpha(0f);
+                        }
+                    }
+                }
+            }
+            if (searchTabs.get() != group) {
+                searchTabs = new WeakReference<ViewGroup>(group);
+                searchChosen = -2;
+            }
+            chips(group, on(FEED), false);
+            return true;
         }
 
         /**
@@ -1691,36 +1863,31 @@ final class Md3 {
                     window = (ViewGroup) child;
                 }
             }
-            // the window, what scrolls in it, and the strip the words are on
             View inner = window == null || window.getChildCount() == 0 ? null : window.getChildAt(0);
             View words = inner instanceof ViewGroup && ((ViewGroup) inner).getChildCount() > 0
                     ? ((ViewGroup) inner).getChildAt(0) : null;
             if (!(words instanceof ViewGroup) || ((ViewGroup) words).getChildCount() < 2) return;
-            ViewGroup strip = (ViewGroup) words;
+            styleFeedTabStrip(window, (ViewGroup) words);
+        }
+
+        private void styleFeedTabStrip(ViewGroup window, ViewGroup strip) {
+            if (window != null) Md3.strip(window);
             if (!part(TABS)) {
-                Md3.strip(window);
                 for (int i = 0; i < strip.getChildCount(); i++) Md3.strip(strip.getChildAt(i));
                 underline(strip, true);
                 feedTabs = new WeakReference<ViewGroup>(null);
                 return;
             }
-            float unit = row.getResources().getDisplayMetrics().density;
-            window.setHorizontalFadingEdgeEnabled(false);
-            window.setFadingEdgeLength(0);
-            if (inner != null) {
-                inner.setHorizontalFadingEdgeEnabled(false);
-                inner.setFadingEdgeLength(0);
-            }
-            strip.setHorizontalFadingEdgeEnabled(false);
-            strip.setFadingEdgeLength(0);
-            Shape capsule = wear(window, PILL);
-            capsule.top = capsule.bottom = 5f * unit;
-            capsule.left = capsule.right = 0f;
-            capsule.dress(window, OVER_VIDEO);
+            if (window != null) disableFade(window);
+            if (strip.getParent() instanceof View) disableFade((View) strip.getParent());
+            disableFade(strip);
+            underline(strip, false);
+            hideTabIndicator(strip);
             if (feedTabs.get() != strip) {
                 feedTabs = new WeakReference<ViewGroup>(strip);
                 feedChosen = -2;
             }
+            chips(strip, true, true);
         }
 
         /** The strip of tabs under a profile: a capsule, a pill on the chosen tab, and no line under it. */
@@ -1760,7 +1927,7 @@ final class Md3 {
     }
 
     private static int chosenIn(ViewGroup strip) {
-        for (int i = 0; i < strip.getChildCount(); i++) if (strip.getChildAt(i).isSelected()) return i;
+        for (int i = 0; i < strip.getChildCount(); i++) if (isTabSelected(strip.getChildAt(i))) return i;
         return -1;
     }
 
@@ -1786,13 +1953,192 @@ final class Md3 {
     private static void tintTabText(View v, int color, int depth) {
         if (v == null || depth > 5) return;
         if (v instanceof android.widget.TextView) {
-            ((android.widget.TextView) v).setTextColor(color);
+            android.widget.TextView tv = (android.widget.TextView) v;
+            if (tv.getCurrentTextColor() != color) tv.setTextColor(color);
+            tv.setShadowLayer(0f, 0f, 0f, 0);
             return;
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) tintTabText(g.getChildAt(i), color, depth + 1);
         }
+    }
+
+    /** Material 3 Expressive folder-chips for top feed tabs and search tabs. */
+    private static void chips(ViewGroup strip, boolean on, boolean overVideo) {
+        if (strip == null) return;
+        float unit = strip.getResources().getDisplayMetrics().density;
+        ProfileM3.Roles roles = overVideo ? ProfileM3.rolesFor(0xFF000000) : ProfileM3.roles(strip);
+        int selectedRole = overVideo ? CHOSEN_OVER_VIDEO : SECONDARY;
+        int unselectedRole = overVideo ? CHIP_OVER_VIDEO : CONTAINER;
+        int outlineStroke = (roles.outlineVariant & 0x00FFFFFF) | (overVideo ? 0x66000000 : 0x80000000);
+        int unselectedInk = overVideo ? 0xE8F5ECEB : roles.variant;
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            View tab = strip.getChildAt(i);
+            if (tab.getVisibility() != View.VISIBLE) continue;
+            // Skip tiny indicator child views that some tab strips place as siblings
+            if (tab.getHeight() > 0 && tab.getHeight() <= Math.round(6f * unit) && firstText(tab, 0).length() == 0) {
+                if (on) tab.setAlpha(0f);
+                continue;
+            }
+            if (!on) {
+                strip(tab);
+                continue;
+            }
+            boolean sel = isTabSelected(tab);
+            Shape chip = wear(tab, PILL);
+            chip.radius = 12f * unit;
+            chip.left = chip.right = 3f * unit;
+            int h = tab.getHeight();
+            float vInset = h > Math.round(40f * unit) ? Math.max(4f * unit, (h - 32f * unit) * 0.5f) : 4f * unit;
+            chip.top = chip.bottom = vInset;
+            if (sel) {
+                chip.strokeWidth = 0f;
+                chip.strokeColor = 0;
+                chip.dress(tab, selectedRole);
+                tintTabText(tab, roles.onSecondary, 0);
+            } else {
+                chip.strokeWidth = 1f * unit;
+                chip.strokeColor = outlineStroke;
+                chip.dress(tab, unselectedRole);
+                tintTabText(tab, unselectedInk, 0);
+            }
+        }
+    }
+
+    private static boolean isTabSelected(View tab) {
+        if (tab.isSelected()) return true;
+        if (tab instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) tab;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (g.getChildAt(i).isSelected()) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void md3TopButton(View view, boolean on) {
+        if (view == null) return;
+        if (!on) {
+            strip(view);
+            return;
+        }
+        float unit = view.getResources().getDisplayMetrics().density;
+        unclip(view);
+        Shape btn = wear(view, DISC);
+        btn.radius = 19f * unit;
+        btn.host = new WeakReference<View>(view);
+        ProfileM3.Roles roles = ProfileM3.rolesFor(0xFF000000);
+        btn.strokeWidth = 1f * unit;
+        btn.strokeColor = (roles.outlineVariant & 0x00FFFFFF) | 0x66000000;
+        btn.dress(view, CHIP_OVER_VIDEO);
+    }
+
+    private static void disableFade(View v) {
+        if (v == null) return;
+        v.setHorizontalFadingEdgeEnabled(false);
+        v.setFadingEdgeLength(0);
+    }
+
+    private static void hideTabIndicator(ViewGroup strip) {
+        if (strip == null) return;
+        float unit = strip.getResources().getDisplayMetrics().density;
+        if (strip.getTag(FLAT) == null) {
+            strip.setTag(FLAT, Boolean.TRUE);
+            try {
+                strip.getClass().getMethod("setSelectedIndicatorHeight", int.class).invoke(strip, 0);
+            } catch (Throwable ignored) {}
+            android.view.ViewParent p = strip.getParent();
+            if (p != null) {
+                try {
+                    p.getClass().getMethod("setSelectedTabIndicatorHeight", int.class).invoke(p, 0);
+                } catch (Throwable ignored) {}
+                try {
+                    p.getClass().getMethod("setSelectedTabIndicatorColor", int.class).invoke(p, 0);
+                } catch (Throwable ignored) {}
+            }
+        }
+        for (int i = 0; i < strip.getChildCount(); i++) {
+            View tab = strip.getChildAt(i);
+            if (tab instanceof ViewGroup) {
+                ViewGroup tg = (ViewGroup) tab;
+                for (int j = 0; j < tg.getChildCount(); j++) {
+                    View sub = tg.getChildAt(j);
+                    if (!(sub instanceof android.widget.TextView) && !(sub instanceof ViewGroup)
+                            && sub.getHeight() > 0 && sub.getHeight() <= Math.round(4f * unit)
+                            && sub.getWidth() >= Math.round(12f * unit)) {
+                        if (sub.getAlpha() != 0f) sub.setAlpha(0f);
+                    }
+                }
+            }
+        }
+    }
+
+    private static String firstText(View view, int depth) {
+        if (view == null || depth > 5) return "";
+        if (view instanceof android.widget.TextView) {
+            CharSequence cs = ((android.widget.TextView) view).getText();
+            return cs == null ? "" : cs.toString().trim();
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) view;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                String found = firstText(g.getChildAt(i), depth + 1);
+                if (found.length() > 0) return found;
+            }
+        }
+        return "";
+    }
+
+    private static final String[] FEED_TAB_WORDS = {
+            "рекоменд", "подпис", "сообществ", "друз", "сериал", "для вас", "обзор",
+            "for you", "following", "friends", "explore", "stem", "shop", "series", "live"
+    };
+
+    private static final String[] SEARCH_TAB_WORDS = {
+            "лучшее", "видео", "люди", "фото", "музыка", "стрим", "звуки", "хэштег", "товары", "места",
+            "top", "videos", "users", "accounts", "photos", "sounds", "music", "live", "hashtags", "shop", "places"
+    };
+
+    private static boolean isFeedTabWord(String label) {
+        if (label == null || label.length() < 2 || label.length() > 24) return false;
+        String low = label.toLowerCase(java.util.Locale.ROOT);
+        for (String w : FEED_TAB_WORDS) if (low.contains(w)) return true;
+        return false;
+    }
+
+    private static boolean isSearchTabWord(String label) {
+        if (label == null || label.length() < 2 || label.length() > 20) return false;
+        String low = label.toLowerCase(java.util.Locale.ROOT);
+        for (String w : SEARCH_TAB_WORDS) if (low.equals(w) || low.contains(w)) return true;
+        return false;
+    }
+
+    private static void findEdgeButtons(ViewGroup row, View tabWindow, int screenW, float unit, int[] tmp, View[] out) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            if (child == tabWindow || child.getVisibility() != View.VISIBLE) continue;
+            if (tabWindow != null && isDescendant(tabWindow, child)) continue;
+            int w = child.getWidth(), h = child.getHeight();
+            if (w >= Math.round(24f * unit) && w <= Math.round(72f * unit)
+                    && h >= Math.round(24f * unit) && h <= Math.round(64f * unit)) {
+                child.getLocationOnScreen(tmp);
+                int cx = tmp[0] + w / 2;
+                if (cx < screenW * 0.22f && out[0] == null) out[0] = child;
+                else if (cx > screenW * 0.78f && out[1] == null) out[1] = child;
+            } else if (child instanceof ViewGroup) {
+                findEdgeButtons((ViewGroup) child, tabWindow, screenW, unit, tmp, out);
+            }
+        }
+    }
+
+    private static boolean isDescendant(View needle, View container) {
+        android.view.ViewParent p = needle.getParent();
+        for (int i = 0; i < 6 && p instanceof View; i++) {
+            if (p == container) return true;
+            p = p.getParent();
+        }
+        return false;
     }
 
     private static java.lang.reflect.Method linePaint;
@@ -1941,21 +2287,23 @@ final class Md3 {
     static void attach(Activity activity) {
         try {
             String name = activity.getClass().getName();
-            if (!name.endsWith(".SplashActivity") && !name.endsWith(".MainActivity")) return;
+            boolean isMain = name.endsWith(".SplashActivity") || name.endsWith(".MainActivity");
+            boolean isSearch = !isMain && name.toLowerCase(java.util.Locale.ROOT).contains("search");
+            if (!isMain && !isSearch) return;
             View root = activity.getWindow().getDecorView();
             Object known = root.getTag(WATCHED);
             Screen screen;
             if (known instanceof Screen) {
                 screen = (Screen) known;
             } else {
-                screen = new Screen(root);
+                screen = new Screen(root, isSearch);
                 root.setTag(WATCHED, screen);
                 root.getViewTreeObserver().addOnGlobalLayoutListener(screen);
                 root.getViewTreeObserver().addOnPreDrawListener(screen);
             }
             // a switch may have been turned while another screen was up
             screen.rowsSeen = screen.cellsSeen = -1;
-            screen.tabChosen = screen.feedChosen = -2;
+            screen.tabChosen = screen.feedChosen = screen.searchChosen = -2;
             root.post(screen.later);
         } catch (Throwable error) {
             Diary.detail("md3: " + error);
