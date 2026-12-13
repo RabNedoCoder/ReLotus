@@ -1432,11 +1432,12 @@ public final class TikTokSettingsM3 {
         if (group.getTag(SettingsRow.TAG) != null) return;
         float unit = group.getResources().getDisplayMetrics().density;
 
-        if (depth <= 12 && !FrutigerAero.isEnabled() && group.getTag(ROW_TAG) == null) {
+        if (depth <= 18 && !FrutigerAero.isEnabled() && group.getTag(ROW_TAG) == null) {
             int screenW = group.getResources().getDisplayMetrics().widthPixels;
             int screenH = group.getResources().getDisplayMetrics().heightPixels;
             boolean isRootOrFullSurface = depth <= 3
-                    || (group.getWidth() >= screenW * 0.85f && group.getHeight() >= screenH * 0.35f);
+                    || (group.getWidth() >= screenW * 0.85f && group.getHeight() >= screenH * 0.35f)
+                    || (isInsideNavBar(group, unit) && group.getWidth() >= screenW * 0.85f);
             if (isRootOrFullSurface) {
                 Drawable bg = group.getBackground();
                 if (bg instanceof ColorDrawable) {
@@ -1453,7 +1454,7 @@ public final class TikTokSettingsM3 {
         }
         int[] styledKinds = styleListContainerIfApplicable(group, r, unit, false);
         if (styledKinds == null && depth >= 2 && !FrutigerAero.isEnabled() && group.getTag(ROW_TAG) == null
-                && !isInsideNavBar(group, unit)) {
+                && !isInsideNavBar(group, unit) && !hasModularRowsInside(group, 0)) {
             int screenW = group.getResources().getDisplayMetrics().widthPixels;
             int screenH = group.getResources().getDisplayMetrics().heightPixels;
             int gw = group.getWidth(), gh = group.getHeight();
@@ -1648,17 +1649,19 @@ public final class TikTokSettingsM3 {
                 group.setBackgroundColor(Color.TRANSPARENT);
             }
             Object pObj = group.getParent();
+            int screenW = group.getResources().getDisplayMetrics().widthPixels;
             int screenH = group.getResources().getDisplayMetrics().heightPixels;
-            for (int up = 0; up < 4 && pObj instanceof ViewGroup; up++) {
+            for (int up = 0; up < 5 && pObj instanceof ViewGroup; up++) {
                 ViewGroup pg = (ViewGroup) pObj;
                 if (pg.getId() == android.R.id.content || isInsideNavBar(pg, unit)) break;
                 recolorCardViewIfNeeded(pg, Color.TRANSPARENT);
                 Drawable pbg = pg.getBackground();
+                boolean isInsetCardWrapper = pg.getWidth() > 0 && pg.getWidth() < screenW * 0.98f;
                 if (pbg != null && !(pbg instanceof ModularRowDrawable) && !(pbg instanceof RippleDrawable)
-                        && !(pbg instanceof ColorDrawable)
-                        && pg.getHeight() > 0 && pg.getHeight() < screenH * 0.92f) {
+                        && (isInsetCardWrapper || (!(pbg instanceof ColorDrawable) && pg.getHeight() > 0 && pg.getHeight() < screenH * 0.92f))) {
                     pg.setBackgroundTintList(null);
                     pg.setBackgroundColor(Color.TRANSPARENT);
+                    if (Build.VERSION.SDK_INT >= 21) pg.setElevation(0f);
                 }
                 pObj = pg.getParent();
             }
@@ -2006,7 +2009,7 @@ public final class TikTokSettingsM3 {
             if (!rg.addStatesFromChildren()) {
                 rg.setAddStatesFromChildren(true);
             }
-            clearInnerRowPressHighlights(rg, row.getWidth(), 0);
+            clearInnerRowPressHighlights(rg, row.getWidth(), row.getHeight(), 0);
         }
 
         // Style leading icon with a roomy 38dp pastel badge + deep dark saturated icon
@@ -2024,11 +2027,32 @@ public final class TikTokSettingsM3 {
         }
     }
 
-    private static void clearInnerRowPressHighlights(ViewGroup parent, int rowWidth, int depth) {
-        if (parent == null || depth > 5) return;
+    private static boolean hasModularRowsInside(ViewGroup parent, int depth) {
+        if (parent == null || depth > 4) return false;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View c = parent.getChildAt(i);
+            if (c.getVisibility() != View.VISIBLE) continue;
+            if (c.getTag(ROW_TAG) != null || c.getBackground() instanceof ClippedModularRipple) return true;
+            if (c instanceof ViewGroup && hasModularRowsInside((ViewGroup) c, depth + 1)) return true;
+        }
+        return false;
+    }
+
+    private static void clearInnerRowPressHighlights(ViewGroup parent, int rowWidth, int rowHeight, int depth) {
+        if (parent == null || depth > 8) return;
         for (int i = 0; i < parent.getChildCount(); i++) {
             View inner = parent.getChildAt(i);
-            if (inner instanceof ImageView || inner instanceof TextView || inner instanceof Checkable) {
+            if (inner instanceof TextView || inner instanceof Checkable) {
+                continue;
+            }
+            if (inner instanceof ImageView) {
+                if (rowWidth > 0 && rowHeight > 0
+                        && inner.getWidth() >= rowWidth * 0.75f
+                        && inner.getHeight() >= rowHeight * 0.65f) {
+                    ((ImageView) inner).setImageDrawable(null);
+                    inner.setBackgroundTintList(null);
+                    inner.setBackgroundColor(Color.TRANSPARENT);
+                }
                 continue;
             }
             if (rowWidth <= 0 || inner.getWidth() >= rowWidth * 0.55f) {
@@ -2051,7 +2075,7 @@ public final class TikTokSettingsM3 {
                 }
             }
             if (inner instanceof ViewGroup) {
-                clearInnerRowPressHighlights((ViewGroup) inner, rowWidth, depth + 1);
+                clearInnerRowPressHighlights((ViewGroup) inner, rowWidth, rowHeight, depth + 1);
             }
         }
     }

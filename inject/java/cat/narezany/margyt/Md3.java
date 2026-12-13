@@ -659,7 +659,7 @@ final class Md3 {
     // ---------------------------------------------------- the feed's buttons
 
     /** How far in, in dp, the column of actions and what lines up with it are moved from the screen's edge. */
-    private static final float COLUMN_SHIFT = 14f;
+    private static final float COLUMN_SHIFT = 6f;
 
     /** What stands in the column's line, the author's picture above it and the sound's cover below, moved with it. */
     private static void shift(View view, boolean on) {
@@ -898,18 +898,34 @@ final class Md3 {
             // the column is wider than the button it is the background of, and a view's
             // background is cut at its edge unless what holds it lets it draw outside
             unclip(slot);
-            // TikTok sets the icons 32 dp in from the edge; the column needs more room than that on each side
-            slot.setTranslationX(part(SHIFT) ? -COLUMN_SHIFT * slot.getResources().getDisplayMetrics().density : 0f);
+            // Keep slot strictly inside its parent layout bounds (no negative translationX) so
+            // HWUI offscreen alpha layers during hold/swipe never clip the left edge or counter text.
+            float unit = slot.getResources().getDisplayMetrics().density;
+            if (slot.getTranslationX() != 0f) slot.setTranslationX(0f);
             boolean first = true, last = true;
             for (int i = 0; i < which; i++) if (FeedRail.shown(i)) first = false;
             for (int i = which + 1; i < FeedRail.KEYS.length; i++) if (FeedRail.shown(i)) last = false;
-            float unit = slot.getResources().getDisplayMetrics().density;
             int minW = Math.round(64f * unit);
             if (slot.getMinimumWidth() < minW) slot.setMinimumWidth(minW);
             ViewGroup.LayoutParams slotLp = slot.getLayoutParams();
+            boolean lpChanged = false;
             if (slotLp != null && slotLp.width > 0 && slotLp.width < minW) {
                 slotLp.width = minW;
-                slot.setLayoutParams(slotLp);
+                lpChanged = true;
+            }
+            if (slotLp instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) slotLp;
+                int wantRight = part(SHIFT) ? Math.round(COLUMN_SHIFT * unit) : 0;
+                if (mlp.rightMargin != wantRight) {
+                    mlp.rightMargin = wantRight;
+                    lpChanged = true;
+                }
+            }
+            if (lpChanged) slot.setLayoutParams(slotLp);
+            if (slot.getParent() instanceof View) {
+                View pView = (View) slot.getParent();
+                int pMinW = Math.round((64f + (part(SHIFT) ? COLUMN_SHIFT : 0f)) * unit);
+                if (pView.getMinimumWidth() < pMinW) pView.setMinimumWidth(pMinW);
             }
             View picture = pictureOf(slot, 0);
             // what TikTok lays over a button when it is pressed is a square; the section has its own
@@ -1151,8 +1167,7 @@ final class Md3 {
                 return;
             }
             boolean active = isActive();
-            float target = 33f * density;
-            float side = Math.min(Math.min(box.width(), box.height()) * 1.08f, target);
+            float side = Math.min(box.width(), box.height()) * 0.94f;
             int saved = canvas.save();
             canvas.translate(box.exactCenterX() - side / 2f, box.exactCenterY() - side / 2f);
             canvas.scale(side / 24f, side / 24f);
@@ -1173,11 +1188,14 @@ final class Md3 {
             SAMPLE.eraseColor(0);
             int saved = SAMPLER.save();
             try {
-                Rect wb = wrapped.getBounds();
-                if (wb.isEmpty()) {
+                int iw = wrapped.getIntrinsicWidth();
+                int ih = wrapped.getIntrinsicHeight();
+                if (iw > 0 && ih > 0) {
+                    wrapped.setBounds(0, 0, iw, ih);
+                } else if (wrapped.getBounds().isEmpty()) {
                     wrapped.setBounds(box);
-                    wb = wrapped.getBounds();
                 }
+                Rect wb = wrapped.getBounds();
                 SAMPLER.scale(24f / Math.max(1, wb.width()), 24f / Math.max(1, wb.height()));
                 SAMPLER.translate(-wb.left, -wb.top);
                 wrapped.draw(SAMPLER);
@@ -1209,8 +1227,8 @@ final class Md3 {
         @Override public void setAlpha(int a) { alpha = a; wrapped.setAlpha(a); }
         @Override public void setColorFilter(ColorFilter f) { wrapped.setColorFilter(f); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-        @Override public int getIntrinsicWidth() { return wrapped.getIntrinsicWidth(); }
-        @Override public int getIntrinsicHeight() { return wrapped.getIntrinsicHeight(); }
+        @Override public int getIntrinsicWidth() { return Math.round(34f * density); }
+        @Override public int getIntrinsicHeight() { return Math.round(34f * density); }
     }
 
     private static void icon(View view, int which, int depth) {
