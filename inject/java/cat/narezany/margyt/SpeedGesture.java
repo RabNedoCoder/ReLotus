@@ -27,18 +27,36 @@ public final class SpeedGesture {
     private static final float NATIVE = 2f;
 
     private static Runnable watching;
+    private static java.lang.ref.WeakReference<View> watchingTarget = new java.lang.ref.WeakReference<View>(null);
+
+    private static void cancelWatch(View fallbackTarget) {
+        Runnable prev = watching;
+        watching = null;
+        View old = watchingTarget.get();
+        watchingTarget = new java.lang.ref.WeakReference<View>(null);
+        if (prev != null) {
+            if (old != null) old.removeCallbacks(prev);
+            if (fallbackTarget != null && fallbackTarget != old) fallbackTarget.removeCallbacks(prev);
+        }
+    }
 
     /** The top of TikTok's touch handler. Never the one to handle the touch. */
     public static boolean onTouch(Object listener, final View target, MotionEvent event) {
         try {
             if (listener == null || target == null || event == null) return false;
-            if (event.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                cancelWatch(target);
+                return false;
+            }
+            if (action != MotionEvent.ACTION_DOWN) return false;
             if (Math.abs(PlayerTools.speed() - NATIVE) < 0.01f) return false;
             Object inside = read(listener, "l0");
             final Object component = inside == null ? listener : inside;  // LX/16wu is its own
-            if (watching != null) target.removeCallbacks(watching);
+            cancelWatch(target);
             // a hold sends no further events, so TikTok's own flag is asked
             // for the two seconds in which a hold either starts or was a tap
+            watchingTarget = new java.lang.ref.WeakReference<View>(target);
             watching = new Runnable() {
                 private int looks;
 
@@ -47,11 +65,15 @@ public final class SpeedGesture {
                     if (watching != this) return;
                     if (isSpeeding(ability(component))) {
                         watching = null;
+                        watchingTarget = new java.lang.ref.WeakReference<View>(null);
                         PlayerTools.applyHoldRate();
                         return;
                     }
                     if (++looks < 40 && target.isAttachedToWindow()) target.postDelayed(this, 50L);
-                    else watching = null;
+                    else {
+                        watching = null;
+                        watchingTarget = new java.lang.ref.WeakReference<View>(null);
+                    }
                 }
             };
             target.postDelayed(watching, 50L);

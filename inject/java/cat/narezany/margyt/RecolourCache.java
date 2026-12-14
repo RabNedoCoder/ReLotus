@@ -27,7 +27,7 @@ final class RecolourCache {
     private RecolourCache() {}
 
     /** Bump when the recolouring itself changes, so stale answers are not reused. */
-    static final String ALGORITHM_VERSION = "2";
+    static final String ALGORITHM_VERSION = "3";
     private static final String VERSION = ALGORITHM_VERSION;
     private static final long LIMIT = 96L * 1024 * 1024;
     private static final int LIKE_COLOURS = 6;

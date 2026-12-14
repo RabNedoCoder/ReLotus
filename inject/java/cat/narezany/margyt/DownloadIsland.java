@@ -13,14 +13,15 @@ final class DownloadIsland {
     void toggle(){if(disposed)return;if(expanded){collapse(null);return;}if(motion!=null)motion.cancel();
         expanded=true;if(list!=null){animate(true,null);surface.removeCallbacks(refresh);surface.postDelayed(refresh,250L);return;}compactHeight=Math.max(dp(56),surface.getHeight());keys=null;rows=new LinearLayout(owner);rows.setClickable(true);rows.setOrientation(LinearLayout.VERTICAL);
         list=new ScrollView(owner);list.setFillViewport(false);list.addView(rows);list.setAlpha(0f);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(220));p.topMargin=dp(12);surface.addView(list,p);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f);p.topMargin=dp(12);surface.addView(list,p);
         update();animate(true,null);surface.removeCallbacks(refresh);surface.postDelayed(refresh,250L);
     }
     void collapse(Runnable after){if(!expanded){if(after!=null)after.run();return;}expanded=false;surface.removeCallbacks(refresh);animate(false,after);}
     private void animate(boolean opening,Runnable after){
         if(motion!=null){motion.cancel();motion=null;}
         Window window=dialog.getWindow();if(window==null)return;
-        int fromW=window.getAttributes().width,fromH=window.getAttributes().height>0?window.getAttributes().height:surface.getHeight();
+        int fromW=window.getAttributes().width>0?window.getAttributes().width:Math.max(dp(260),surface.getWidth());
+        int fromH=window.getAttributes().height>0?window.getAttributes().height:Math.max(compactHeight,surface.getHeight());
         int targetW=Math.min(dp(opening?320:260),owner.getResources().getDisplayMetrics().widthPixels-dp(32));
         int targetH=opening?Math.min(dp(284),owner.getResources().getDisplayMetrics().heightPixels/2):compactHeight;
         final float startAlpha=list==null?0:list.getAlpha();
@@ -29,21 +30,23 @@ final class DownloadIsland {
         motion.addUpdateListener(a->{if(disposed)return;float t=(Float)a.getAnimatedValue();resize(Math.round(DownloadMorph.mix(fromW,targetW,t)),Math.round(DownloadMorph.mix(fromH,targetH,t)),DownloadMorph.mix(startAlpha,opening?1:0,t));});
         motion.addListener(new android.animation.AnimatorListenerAdapter(){boolean cancelled;@Override public void onAnimationCancel(android.animation.Animator a){cancelled=true;}@Override public void onAnimationEnd(android.animation.Animator a){if(!cancelled&&!disposed)end(opening,after);}});motion.start();
     }
-    private void resize(int width,int height,float alpha){Window window=dialog.getWindow();if(window==null)return;WindowManager.LayoutParams p=window.getAttributes();if(p.width!=width||p.height!=height){p.width=width;p.height=height;window.setAttributes(p);}if(list!=null){list.setAlpha(alpha);list.setTranslationY(dp(6)*(1-alpha));}}
+    private void resize(int width,int height,float alpha){if(disposed||owner.isFinishing()||!dialog.isShowing())return;Window window=dialog.getWindow();if(window==null)return;WindowManager.LayoutParams p=window.getAttributes();if(p.width!=width||p.height!=height){p.width=width;p.height=height;window.setAttributes(p);}if(list!=null){list.setAlpha(alpha);list.setTranslationY(dp(6)*(1-alpha));}}
     private void end(boolean opening,Runnable after){motion=null;if(!opening){if(list!=null)surface.removeView(list);list=null;rows=null;rendered.clear();}if(after!=null)after.run();else if(!opening)Screen.tasksCollapsed();}
-    void dispose(){disposed=true;surface.removeCallbacks(refresh);if(motion!=null){motion.cancel();motion=null;}}
+    void dispose(){disposed=true;expanded=false;surface.removeCallbacks(refresh);if(motion!=null){motion.cancel();motion=null;}rendered.clear();}
+    private static double lum(int c){double r=((c>>16)&255)/255.0,g=((c>>8)&255)/255.0,b=(c&255)/255.0;r=r<=0.03928?r/12.92:Math.pow((r+0.055)/1.055,2.4);g=g<=0.03928?g/12.92:Math.pow((g+0.055)/1.055,2.4);b=b<=0.03928?b/12.92:Math.pow((b+0.055)/1.055,2.4);return 0.2126*r+0.7152*g+0.0722*b;}
+    private static int accentOnDark(){int c=Accent.colour()|0xFF000000;double bg=lum(0xFF24262B)+0.05;for(int s=0;s<=10;s++){int m=DownloadMorph.colour(c,0xFFFFFFFF,s/10f)|0xFF000000;double fg=lum(m)+0.05;if(Math.max(fg,bg)/Math.min(fg,bg)>=4.5)return m;}return 0xFFFFFFFF;}
     private TextView text(String s,int size){TextView v=new TextView(owner);v.setText(s);v.setTextSize(size);v.setTextColor(0xfff2f0f5);v.setIncludeFontPadding(false);Fonts.apply(v);return v;}
     private static final class Row {TextView state,action;ProgressBar progress;}
     private void update(){if(rows==null)return;java.util.List<DownloadTasks.Task> tasks=DownloadTasks.snapshot();StringBuilder fingerprint=new StringBuilder();for(DownloadTasks.Task t:tasks)fingerprint.append(t.key).append((char)10);
-        String next=fingerprint.toString();if(!next.equals(keys)){keys=next;rows.removeAllViews();rendered.clear();
-            TextView close=text(Local.of("Задачи  ·  Свернуть"),13);close.setGravity(Gravity.CENTER);close.setMinHeight(dp(48));close.setTextColor(Accent.colour());close.setOnClickListener(v->collapse(null));rows.addView(close);
-            if(tasks.isEmpty())rows.addView(text(Local.of("Нет сетевых задач"),13));
+        String next=fingerprint.toString();if(!next.equals(keys)){keys=next;rows.removeAllViews();rendered.clear();int accent=accentOnDark();
+            TextView close=text(Local.of("Задачи  ·  Свернуть"),13);close.setGravity(Gravity.CENTER);close.setMinHeight(dp(48));close.setTextColor(accent);close.setOnClickListener(v->collapse(null));rows.addView(close);
+            if(tasks.isEmpty()){TextView empty=text(Local.of("Нет сетевых задач"),13);empty.setGravity(Gravity.CENTER);empty.setAlpha(0.7f);empty.setPadding(0,dp(16),0,dp(16));rows.addView(empty);}
             for(DownloadTasks.Task t:tasks){Row row=new Row();LinearLayout block=new LinearLayout(owner);block.setOrientation(LinearLayout.VERTICAL);block.setPadding(0,dp(8),0,dp(8));
                 TextView title=text(t.label,14);title.setMaxLines(1);title.setEllipsize(android.text.TextUtils.TruncateAt.END);block.addView(title);
                 TextView who=text(t.origin+" · "+t.owner,11);who.setAlpha(0.6f);who.setMaxLines(1);who.setEllipsize(android.text.TextUtils.TruncateAt.END);block.addView(who);
-                row.progress=new ProgressBar(owner,null,android.R.attr.progressBarStyleHorizontal);row.progress.setMax(100);row.progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Accent.colour()));block.addView(row.progress,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(5)));
-                LinearLayout bottom=new LinearLayout(owner);bottom.setGravity(Gravity.CENTER_VERTICAL);row.state=text("",12);bottom.addView(row.state,new LinearLayout.LayoutParams(0,dp(48),1));row.state.setGravity(Gravity.CENTER_VERTICAL);
-                row.action=text("",12);row.action.setTextColor(Accent.colour());row.action.setMinHeight(dp(48));row.action.setGravity(Gravity.CENTER);row.action.setPadding(dp(12),0,0,0);bottom.addView(row.action);block.addView(bottom);rows.addView(block);rendered.put(t.key,row);
+                row.progress=new ProgressBar(owner,null,android.R.attr.progressBarStyleHorizontal);row.progress.setMax(100);android.content.res.ColorStateList tint=android.content.res.ColorStateList.valueOf(accent);row.progress.setProgressTintList(tint);row.progress.setIndeterminateTintList(tint);block.addView(row.progress,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(5)));
+                LinearLayout bottom=new LinearLayout(owner);bottom.setGravity(Gravity.CENTER_VERTICAL);row.state=text("",12);row.state.setMaxLines(1);row.state.setEllipsize(android.text.TextUtils.TruncateAt.END);bottom.addView(row.state,new LinearLayout.LayoutParams(0,dp(48),1));row.state.setGravity(Gravity.CENTER_VERTICAL);
+                row.action=text("",12);row.action.setTextColor(accent);row.action.setMaxLines(1);row.action.setMinHeight(dp(48));row.action.setGravity(Gravity.CENTER);row.action.setPadding(dp(12),0,0,0);bottom.addView(row.action);block.addView(bottom);rows.addView(block);rendered.put(t.key,row);
             }
         }
         for(DownloadTasks.Task t:tasks){Row row=rendered.get(t.key);if(row==null)continue;String state=t.state+(t.percent>=0&&t.state.equals(Local.of("Загрузка"))?" · "+t.percent+"%":"");if(!state.contentEquals(row.state.getText()))row.state.setText(state);if(row.progress.isIndeterminate()!=(t.percent<0))row.progress.setIndeterminate(t.percent<0);if(t.percent>=0)row.progress.setProgress(t.percent);row.action.setVisibility(t.cancel||t.retry?View.VISIBLE:View.GONE);String action=t.cancel?Local.of("Отменить"):Local.of("Повторить");if(!action.contentEquals(row.action.getText()))row.action.setText(action);row.action.setOnClickListener(v->{if(t.cancel)DownloadTasks.cancel(t.key);else DownloadTasks.retry(t.key);update();});}

@@ -60,13 +60,63 @@ final class TabBadges {
         }
     }
 
+    private static final int MAX_RESCANS = 3;
     private static final WeakHashMap<View, Tab> TABS = new WeakHashMap<View, Tab>();
+    private static final WeakHashMap<View, Integer> RESCANS = new WeakHashMap<View, Integer>();
     private static WeakReference<ViewTreeObserver> watched = new WeakReference<ViewTreeObserver>(null);
+    private static WeakReference<View> rootView = new WeakReference<View>(null);
+    private static long looked;
+
+    private static final View.OnAttachStateChangeListener DETACH = new View.OnAttachStateChangeListener() {
+        @Override
+        public void onViewAttachedToWindow(View v) {}
+
+        @Override
+        public void onViewDetachedFromWindow(View v) {
+            v.removeOnAttachStateChangeListener(this);
+            ViewTreeObserver vto = v.getViewTreeObserver();
+            if (vto != null && vto.isAlive()) vto.removeOnPreDrawListener(EVERY_FRAME);
+            if (rootView.get() == v) detach();
+        }
+    };
+
+    private static void detach() {
+        ViewTreeObserver old = watched.get();
+        if (old != null && old.isAlive()) old.removeOnPreDrawListener(EVERY_FRAME);
+        watched = new WeakReference<ViewTreeObserver>(null);
+        View prev = rootView.get();
+        if (prev != null) prev.removeOnAttachStateChangeListener(DETACH);
+        rootView = new WeakReference<View>(null);
+    }
+
     private static final ViewTreeObserver.OnPreDrawListener EVERY_FRAME = () -> {
         try {
+            boolean any = false;
             for (java.util.Map.Entry<View, Tab> entry : TABS.entrySet()) {
                 View tab = entry.getKey();
-                if (tab != null && tab.isAttachedToWindow()) settle((ViewGroup) tab, entry.getValue());
+                if (tab != null && tab.isAttachedToWindow()) {
+                    any = true;
+                    settle((ViewGroup) tab, entry.getValue());
+                }
+            }
+            View root = rootView.get();
+            if (any) {
+                if (root != null) RESCANS.remove(root);
+            } else if (root == null || !root.isAttachedToWindow()) {
+                detach();
+            } else {
+                long now = android.os.SystemClock.uptimeMillis();
+                if (now - looked > 2000L) {
+                    Integer seen = RESCANS.get(root);
+                    int count = seen == null ? 0 : seen.intValue();
+                    if (count >= MAX_RESCANS) {
+                        detach();
+                    } else {
+                        RESCANS.put(root, Integer.valueOf(count + 1));
+                        looked = now;
+                        look(root, TRIES);
+                    }
+                }
             }
         } catch (Throwable ignored) {
             // a tab taken apart in the middle of a frame is looked at again on the next
@@ -86,6 +136,12 @@ final class TabBadges {
     private static void look(final View screen, final int attempt) {
         try {
             if (find(screen, screen, 0) > 0) {
+                RESCANS.remove(screen);
+                View prev = rootView.get();
+                if (prev != null && prev != screen) prev.removeOnAttachStateChangeListener(DETACH);
+                rootView = new WeakReference<View>(screen);
+                screen.removeOnAttachStateChangeListener(DETACH);
+                screen.addOnAttachStateChangeListener(DETACH);
                 ViewTreeObserver next = screen.getViewTreeObserver(), old = watched.get();
                 if (next != old && next.isAlive()) {
                     if (old != null && old.isAlive()) old.removeOnPreDrawListener(EVERY_FRAME);
@@ -109,6 +165,7 @@ final class TabBadges {
         if (!(view instanceof ViewGroup)) return 0;
         ViewGroup group = (ViewGroup) view;
         String which = named(view.getContentDescription());
+        if (which == null && view.isClickable() && low(view, screen)) which = namedChild(group);
         if (which != null && view.isClickable() && low(view, screen)) {
             if (!TABS.containsKey(view)) {
                 final Tab tab = new Tab(which);
@@ -132,6 +189,17 @@ final class TabBadges {
         return null;
     }
 
+    private static String namedChild(ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof TextView) {
+                String which = named(((TextView) child).getText());
+                if (which != null) return which;
+            }
+        }
+        return null;
+    }
+
     /** The header of the inbox says "Inbox" as well; only the bar at the bottom counts. */
     private static boolean low(View view, View screen) {
         int[] at = new int[2], origin = new int[2];
@@ -142,14 +210,23 @@ final class TabBadges {
 
     /** The number on a tab: the text in it that is not its name. Null when there is none. */
     private static TextView number(ViewGroup tab) {
-        CharSequence name = tab.getContentDescription();
-        for (int i = 0; i < tab.getChildCount(); i++) {
-            View child = tab.getChildAt(i);
-            if (!(child instanceof TextView) || child.getVisibility() != View.VISIBLE) continue;
-            CharSequence text = ((TextView) child).getText();
-            if (text == null || text.length() == 0 || text.length() > 4) continue;
-            if (name != null && text.toString().contentEquals(name)) continue;
-            if (TabCount.of(text) > 0) return (TextView) child;
+        return numberIn(tab, tab.getContentDescription(), 0);
+    }
+
+    private static TextView numberIn(ViewGroup group, CharSequence name, int depth) {
+        if (depth > 3) return null;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child instanceof TextView) {
+                CharSequence text = ((TextView) child).getText();
+                if (text == null || text.length() == 0 || text.length() > 4) continue;
+                if (name != null && text.toString().contentEquals(name)) continue;
+                if (TabCount.of(text) > 0) return (TextView) child;
+            } else if (child instanceof ViewGroup) {
+                TextView nested = numberIn((ViewGroup) child, name, depth + 1);
+                if (nested != null) return nested;
+            }
         }
         return null;
     }

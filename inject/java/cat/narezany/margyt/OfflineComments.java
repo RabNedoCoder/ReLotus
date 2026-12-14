@@ -2,10 +2,18 @@ package cat.narezany.margyt;
 
 import android.app.*;
 import android.content.*;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.*;
+import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.*;
 import android.widget.*;
-import android.text.InputType;
 import java.io.*;
 import java.lang.reflect.*;
 import java.lang.ref.WeakReference;
@@ -87,13 +95,77 @@ public final class OfflineComments {
  }
  public static void settings(Activity activity){
   try{
-   LinearLayout body=new LinearLayout(activity);body.setOrientation(1);int pad=dp(activity,20);body.setPadding(pad,0,pad,0);
-   Switch enabled=new Switch(activity);enabled.setText(Local.of("Сохранять комментарии"));enabled.setChecked(prefs().getBoolean(ENABLED,false));body.addView(enabled);
-   EditText count=new EditText(activity);count.setInputType(InputType.TYPE_CLASS_NUMBER);count.setSingleLine(true);count.setHint(Local.of("Количество комментариев: 1–1000"));count.setText(String.valueOf(prefs().getInt(COUNT,10)));body.addView(count);
-   LinearLayout presets=new LinearLayout(activity);for(int n:new int[]{5,10}){Button b=new Button(activity);b.setText(String.valueOf(n));b.setOnClickListener(v->count.setText(String.valueOf(n)));presets.addView(b,new LinearLayout.LayoutParams(0,dp(activity,44),1));}body.addView(presets);
-   TextView warning=new TextView(activity);warning.setText(Local.of("Больше комментариев — дольше загрузка и больше места. Популярные в приоритете. Лайки сохраняются на момент загрузки. Применяется к следующим офлайн-загрузкам."));warning.setTextSize(13);body.addView(warning);
-   AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(Local.of("Комментарии офлайн")).setView(body).setNegativeButton(Local.of("Отмена"),null).setPositiveButton(Local.of("Сохранить"),null).create();
-   dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{int n=OfflineCommentArchive.count(count.getText().toString());if(n<1){count.setError(Local.of("Введите число от 1 до 1000"));return;}prefs().edit().putBoolean(ENABLED,enabled.isChecked()).putInt(COUNT,n).apply();dialog.dismiss();}));dialog.show();
+   if(gone(activity))return;
+   Skin skin=Skin.remembered(activity);
+   int accent=Accent.colour();
+   LinearLayout body=new LinearLayout(activity);body.setOrientation(LinearLayout.VERTICAL);
+   Switch enabled=new Switch(activity);
+   enabled.setText(Local.of("Сохранять комментарии"));
+   enabled.setTextColor(skin.text);
+   enabled.setTextSize(15);
+   enabled.setChecked(prefs().getBoolean(ENABLED,false));
+   enabled.setPadding(dp(activity,4),dp(activity,4),dp(activity,4),dp(activity,12));
+   if(Build.VERSION.SDK_INT>=23){
+    int[][] states=new int[][]{new int[]{android.R.attr.state_checked},new int[0]};
+    enabled.setThumbTintList(new ColorStateList(states,new int[]{accent,skin.muted()}));
+    enabled.setTrackTintList(new ColorStateList(states,new int[]{(accent&0x00FFFFFF)|0x66000000,(skin.text&0x00FFFFFF)|0x26000000}));
+   }
+   body.addView(enabled,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+   EditText count=new EditText(activity);
+   count.setInputType(InputType.TYPE_CLASS_NUMBER);
+   count.setSingleLine(true);
+   count.setHint(Local.of("Количество комментариев: 1–1000"));
+   count.setHintTextColor(skin.muted());
+   count.setTextColor(skin.text);
+   count.setTextSize(15);
+   count.setText(String.valueOf(prefs().getInt(COUNT,10)));
+   count.setSelection(count.getText().length());
+   int fieldPad=dp(activity,12);
+   count.setPadding(fieldPad,fieldPad,fieldPad,fieldPad);
+   GradientDrawable box=new GradientDrawable();
+   box.setColor(skin.page);
+   box.setCornerRadius(dp(activity,16));
+   box.setStroke(dp(activity,1),skin.muted());
+   count.setBackground(box);
+   body.addView(count,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+   LinearLayout presets=new LinearLayout(activity);
+   presets.setOrientation(LinearLayout.HORIZONTAL);
+   int[] values=new int[]{5,10};
+   for(int i=0;i<values.length;i++){
+    final int n=values[i];
+    TextView chip=new TextView(activity);
+    chip.setText(String.valueOf(n));
+    chip.setTextColor(skin.text);
+    chip.setTextSize(14);
+    chip.setGravity(Gravity.CENTER);
+    chip.setBackground(Expressive.tile(activity,(skin.text&0x00FFFFFF)|0x14000000,(accent&0x00FFFFFF)|0x33000000,dp(activity,20),dp(activity,20),dp(activity,12)));
+    Motion.touch(chip);
+    chip.setOnClickListener(v->{count.setText(String.valueOf(n));count.setError(null);count.setSelection(count.getText().length());});
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(activity,40),1f);
+    if(i>0)lp.leftMargin=dp(activity,8);
+    presets.addView(chip,lp);
+   }
+   LinearLayout.LayoutParams presetsLp=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+   presetsLp.topMargin=dp(activity,10);
+   body.addView(presets,presetsLp);
+   TextView warning=new TextView(activity);
+   warning.setText(Local.of("Больше комментариев — дольше загрузка и больше места. Популярные в приоритете. Лайки сохраняются на момент загрузки. Применяется к следующим офлайн-загрузкам."));
+   warning.setTextSize(13);
+   warning.setTextColor(skin.muted());
+   warning.setLineSpacing(0,1.15f);
+   LinearLayout.LayoutParams warningLp=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+   warningLp.topMargin=dp(activity,12);
+   body.addView(warning,warningLp);
+   Panel panel=Panel.with(activity,skin,Local.of("Комментарии офлайн"));
+   panel.view(body);
+   panel.primaryKeepOpen(Local.of("Сохранить"),()->{
+    int n=OfflineCommentArchive.count(count.getText().toString());
+    if(n<1){count.setError(Local.of("Введите число от 1 до 1000"));return;}
+    prefs().edit().putBoolean(ENABLED,enabled.isChecked()).putInt(COUNT,n).apply();
+    panel.close();
+   });
+   panel.quiet(Local.of("Отмена"),null);
+   panel.show();
   }catch(Throwable e){Diary.note("offline settings: "+e.getClass().getSimpleName());}
  }
  public static void content(Object component){active=new WeakReference<Object>(component);}
@@ -143,15 +215,34 @@ public final class OfflineComments {
  }
  public static View bottom(View nativeView){
   try{
-   LinearLayout wrapper=new LinearLayout(nativeView.getContext());wrapper.setOrientation(1);wrapper.setLayoutParams(nativeView.getLayoutParams());
-   wrapper.addView(nativeView,new LinearLayout.LayoutParams(-1,-2));
-   TextView button=new TextView(nativeView.getContext());button.setText(Local.of("Сохранённые комментарии"));button.setTextSize(13);button.setTextColor(Skin.of(nativeView).text);button.setGravity(Gravity.CENTER);button.setPadding(0,dp(nativeView.getContext(),8),0,dp(nativeView.getContext(),8));
-   button.setOnClickListener(v->{Activity activity=activity(v.getContext());if(activity==null)return;Object component=active.get();Object pager=NativeRead.get(component,"Bc");String aid=NativeRead.aid(NativeRead.get(pager,"LJII"));if(aid.matches("[0-9]{1,24}"))show(activity,account(),aid);else library(activity);});wrapper.addView(button,new LinearLayout.LayoutParams(-1,dp(nativeView.getContext(),40)));return wrapper;
+   Context ctx=nativeView.getContext();
+   Skin skin=Skin.remembered(ctx);
+   LinearLayout wrapper=new LinearLayout(ctx);wrapper.setOrientation(LinearLayout.VERTICAL);wrapper.setLayoutParams(nativeView.getLayoutParams());
+   wrapper.addView(nativeView,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+   TextView button=new TextView(ctx);
+   button.setText(Local.of("Сохранённые комментарии"));
+   button.setTextSize(13);
+   button.setTextColor(skin.text);
+   button.setGravity(Gravity.CENTER);
+   button.setPadding(dp(ctx,12),dp(ctx,8),dp(ctx,12),dp(ctx,8));
+   button.setBackground(Expressive.tile(ctx,(skin.text&0x00FFFFFF)|0x14000000,(Accent.colour()&0x00FFFFFF)|0x33000000,dp(ctx,20),dp(ctx,20),dp(ctx,12)));
+   Fonts.apply(button);
+   Motion.touch(button);
+   button.setOnClickListener(v->{Activity activity=activity(v.getContext());if(activity==null)return;Object component=active.get();Object pager=NativeRead.get(component,"Bc");String aid=NativeRead.aid(NativeRead.get(pager,"LJII"));if(aid.matches("[0-9]{1,24}"))show(activity,account(),aid);else library(activity);});
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,dp(ctx,40));
+   lp.setMargins(dp(ctx,16),dp(ctx,4),dp(ctx,16),dp(ctx,8));
+   wrapper.addView(button,lp);
+   return wrapper;
   }catch(Throwable e){return nativeView;}
  }
+ private static boolean gone(Activity activity){return activity==null||activity.isFinishing()||activity.isDestroyed();}
  private static Activity activity(Context context){for(int i=0;i<10;i++){if(context instanceof Activity)return (Activity)context;if(!(context instanceof ContextWrapper))break;Context next=((ContextWrapper)context).getBaseContext();if(next==context)break;context=next;}return null;}
  private static int dp(Context context,int n){return (int)(n*context.getResources().getDisplayMetrics().density+.5f);}
- private static void message(Activity activity,String text){if(!activity.isFinishing())new AlertDialog.Builder(activity).setTitle(Local.of("Комментарии офлайн")).setMessage(text).setPositiveButton(Local.of("ОК"),null).show();}
+ private static void message(Activity activity,String text){
+  if(gone(activity))return;
+  Panel.with(activity,Skin.remembered(activity),Local.of("Комментарии офлайн"))
+   .text(text).primary(Local.of("ОК"),null).show();
+ }
  public static void library(Activity activity){
   String user=account();
   if(!MediaQueue.add(()->{
@@ -159,7 +250,33 @@ public final class OfflineComments {
    File[] files=dir.listFiles((d,name)->name.startsWith(prefix)&&name.endsWith(".zip"));
    if(files==null)files=new File[0];Arrays.sort(files,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
    String[] ids=new String[files.length],titles=new String[files.length];for(int i=0;i<files.length;i++){ids[i]=files[i].getName().substring(prefix.length(),files[i].getName().length()-4);String title=prefs().getString("offline_title_"+user+":"+ids[i],"");titles[i]=title.isEmpty()?Local.of("Видео ")+ids[i]:title.substring(0,Math.min(80,title.length()));}
-   MAIN.post(()->{if(activity.isFinishing())return;if(ids.length==0){message(activity,Local.of("Сохранённых комментариев пока нет. Включите сохранение перед загрузкой офлайн-видео."));return;}new AlertDialog.Builder(activity).setTitle(Local.of("Сохранённые комментарии")).setItems(titles,(d,index)->show(activity,user,ids[index])).setNegativeButton(Local.of("Закрыть"),null).show();});
+   MAIN.post(()->{
+    if(gone(activity))return;
+    if(ids.length==0){message(activity,Local.of("Сохранённых комментариев пока нет. Включите сохранение перед загрузкой офлайн-видео."));return;}
+    Skin skin=Skin.remembered(activity);
+    Panel panel=Panel.with(activity,skin,Local.of("Сохранённые комментарии"));
+    LinearLayout list=new LinearLayout(activity);list.setOrientation(LinearLayout.VERTICAL);
+    int padH=dp(activity,14),padV=dp(activity,12),accent=Accent.colour();
+    for(int i=0;i<titles.length;i++){
+     final String selectedId=ids[i];
+     TextView row=new TextView(activity);
+     row.setText(titles[i]);
+     row.setTextColor(skin.text);
+     row.setTextSize(14);
+     row.setMaxLines(2);
+     row.setEllipsize(TextUtils.TruncateAt.END);
+     row.setPadding(padH,padV,padH,padV);
+     row.setBackground(Expressive.tile(activity,(skin.text&0x00FFFFFF)|0x12000000,(accent&0x00FFFFFF)|0x33000000,dp(activity,16),dp(activity,16),dp(activity,10)));
+     Motion.touch(row);
+     row.setOnClickListener(v->{panel.close();show(activity,user,selectedId);});
+     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+     if(i>0)lp.topMargin=dp(activity,6);
+     list.addView(row,lp);
+    }
+    panel.view(list);
+    panel.quiet(Local.of("Закрыть"),null);
+    panel.show();
+   });
   }))message(activity,Local.of("Очередь занята. Повторите чуть позже."));
  }
  private static void show(Activity activity,String user,String aid){
@@ -168,14 +285,48 @@ public final class OfflineComments {
   if(!MediaQueue.add(()->{try{
    JSONObject data=new JSONObject(OfflineCommentArchive.read(file));JSONArray rows=data.getJSONArray("comments");
    MAIN.post(()->{
-    if(activity.isFinishing())return;LinearLayout body=new LinearLayout(activity);body.setOrientation(1);int pad=dp(activity,16);body.setPadding(pad,0,pad,pad);
-    TextView caption=new TextView(activity);caption.setText(Local.of("Сохранено: ")+rows.length()+Local.of(" · лайки на момент загрузки"));caption.setTextSize(12);body.addView(caption);
-    if(rows.length()==0){TextView empty=new TextView(activity);empty.setText(Local.of("У видео нет доступных комментариев."));body.addView(empty);}
-    ListView list=new ListView(activity);list.setDivider(null);list.setAdapter(new BaseAdapter(){
-     public int getCount(){return rows.length();}public Object getItem(int index){return rows.optJSONObject(index);}public long getItemId(int index){return index;}
-     public View getView(int index,View reused,ViewGroup parent){TextView text=reused instanceof TextView?(TextView)reused:new TextView(activity);JSONObject row=rows.optJSONObject(index);text.setText(row==null?"":row.optString("author")+" · @"+row.optString("handle")+" · ♥ "+row.optLong("likes")+"\n"+row.optString("text"));text.setTextSize(14);text.setPadding(0,pad,0,pad);return text;}
-    });body.addView(list,new LinearLayout.LayoutParams(-1,Math.min(dp(activity,440),(int)(activity.getResources().getDisplayMetrics().heightPixels*.55f))));
-    new AlertDialog.Builder(activity).setTitle(Local.of("Комментарии офлайн")).setView(body).setPositiveButton(Local.of("Закрыть"),null).setNeutralButton(Local.of("Поделиться ZIP"),(d,w)->share(activity,file)).show();
+    if(gone(activity))return;
+    Skin skin=Skin.remembered(activity);
+    int muted=skin.muted();
+    Panel panel=Panel.with(activity,skin,Local.of("Комментарии офлайн"))
+     .subtitle(Local.of("Сохранено: ")+rows.length()+Local.of(" · лайки на момент загрузки"));
+    if(rows.length()==0){
+     panel.text(Local.of("У видео нет доступных комментариев."));
+    }else{
+     int padV=dp(activity,10),padH=dp(activity,4);
+     ListView list=new ListView(activity);
+     list.setDivider(new ColorDrawable((skin.text&0x00FFFFFF)|0x1F000000));
+     list.setDividerHeight(Math.max(1,dp(activity,1)));
+     list.setOnTouchListener((v,ev)->{if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(true);return false;});
+     list.setAdapter(new BaseAdapter(){
+      public int getCount(){return rows.length();}public Object getItem(int index){return rows.optJSONObject(index);}public long getItemId(int index){return index;}
+      public View getView(int index,View reused,ViewGroup parent){
+       TextView text=reused instanceof TextView?(TextView)reused:new TextView(activity);
+       JSONObject row=rows.optJSONObject(index);
+       if(row==null){text.setText("");}else{
+        String header=row.optString("author")+" · @"+row.optString("handle")+" · "+Local.of("лайков: ")+row.optLong("likes");
+        String content=row.optString("text");
+        SpannableStringBuilder sb=new SpannableStringBuilder(header);
+        sb.setSpan(new ForegroundColorSpan(muted),0,header.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new RelativeSizeSpan(0.86f),0,header.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append('\n').append(content);
+        text.setText(sb);
+       }
+       text.setTextColor(skin.text);
+       text.setTextSize(14);
+       text.setLineSpacing(0,1.15f);
+       text.setPadding(padH,padV,padH,padV);
+       Fonts.apply(text);
+       return text;
+      }
+     });
+     LinearLayout holder=new LinearLayout(activity);holder.setOrientation(LinearLayout.VERTICAL);
+     holder.addView(list,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,Math.min(dp(activity,440),(int)(activity.getResources().getDisplayMetrics().heightPixels*.55f))));
+     panel.view(holder);
+    }
+    panel.primary(Local.of("Поделиться ZIP"),()->share(activity,file));
+    panel.quiet(Local.of("Закрыть"),null);
+    panel.show();
    });
   }catch(Exception e){MAIN.post(()->message(activity,Local.of("Не удалось прочитать архив комментариев.")));}}))message(activity,Local.of("Очередь занята. Повторите чуть позже."));
  }

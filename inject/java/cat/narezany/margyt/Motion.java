@@ -30,7 +30,11 @@ final class Motion {
             int action=event.getActionMasked();
             if(action==android.view.MotionEvent.ACTION_DOWN || action==android.view.MotionEvent.ACTION_UP
                     || action==android.view.MotionEvent.ACTION_CANCEL) {
-                boolean down=action==android.view.MotionEvent.ACTION_DOWN && target.isEnabled() && target.isClickable() && enabled(target.getContext());
+                if (!enabled(target.getContext())) {
+                    target.animate().scaleX(1f).scaleY(1f).setDuration(0L).start();
+                    return false;
+                }
+                boolean down=action==android.view.MotionEvent.ACTION_DOWN && target.isEnabled() && target.isClickable();
                 target.animate().scaleX(down ? 0.985f : 1f).scaleY(down ? 0.985f : 1f)
                         .setDuration(down ? 80L : 140L)
                         .setInterpolator(new android.view.animation.PathInterpolator(0.2f,0f,0f,1f)).start();
@@ -45,7 +49,7 @@ final class Motion {
     /** Finish the outgoing page before entering the selected section. */
     static void navigate(android.view.View view,float direction,Runnable replace) {
         view.animate().withEndAction(null).cancel();
-        if(!enabled(view.getContext())){replace.run();return;}
+        if(!enabled(view.getContext())){view.setAlpha(1f);view.setTranslationX(0f);replace.run();return;}
         view.animate().alpha(0.7f).translationX(-direction*6*view.getResources().getDisplayMetrics().density)
                 .setDuration(90L).withEndAction(() -> {replace.run();enter(view,direction);}).start();
     }

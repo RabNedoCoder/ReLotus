@@ -257,9 +257,9 @@ public final class Themes {
                 .remove(modeKey(KEY_TEXT, true)).remove(modeKey(KEY_TEXT, false))
                 .remove(modeKey(KEY_BACKGROUND, true)).remove(modeKey(KEY_BACKGROUND, false))
                 .remove(KEY_STRENGTH).apply();
+        AppearanceColors.reset();
         Accent.setMaterial(true);
         forget();
-        AppearanceColors.reset();
     }
 
     public static void preset(int chosen) {
@@ -403,8 +403,7 @@ public final class Themes {
      * arrives later is a panel or a sheet, which is near the top of the tree.
      */
     public static void repaint(View root, int budget) {
-        Settled now = settled;
-        if (now == null) now = read();
+        Settled now = current();
         if (!now.on || root == null) return;
         long probe = Probe.start();
         try {
@@ -776,7 +775,7 @@ public final class Themes {
                 // a flat colour is cheaper to ask than to remember
                 paint(wears, view, 0);
             } else {
-                Settled now = settled;
+                Settled now = current();
                 if (view.getTag(WORE) != wears || view.getTag(UNDER) != now) {
                     later = false;
                     paint(wears, view, 0);
@@ -810,7 +809,7 @@ public final class Themes {
      * is moving.
      */
 
-    private static final int CONTRAST_TAG = 0x4D617272;
+    private static final int CONTRAST_TAG = 0x4D617274;
     private static android.graphics.Bitmap iconSampleBmp;
     private static android.graphics.Canvas iconSampleCanvas;
 
@@ -829,11 +828,19 @@ public final class Themes {
                 if ((tc >>> 24) < 128) return;
                 int r = (tc >> 16) & 255, g = (tc >> 8) & 255, b = tc & 255;
                 int hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b));
-                if (hi > 85 || hi - lo > 40) return; // already light or colourful
+                boolean darkMono = hi <= 85 && hi - lo <= 40;
+                if (!darkMono && NavBar.bright(tc) >= 0.38f) return; // already light
                 if (hasLightSurface(tv, 3)) return; // dark text on a light button/pill
                 int ground = Md3.behind(tv);
                 if (ground != 0 && NavBar.bright(ground) >= 0.30f) return;
-                tv.setTextColor(ink);
+                int bg = ground != 0 ? (ground | 0xFF000000) : (backgroundInUse() | 0xFF000000);
+                int solid = tc | 0xFF000000;
+                if (darkMono) {
+                    tv.setTextColor((tc & 0xFF000000) | (ink & 0xFFFFFF));
+                } else if (NavBar.contrast(solid, bg) < 3.2f) {
+                    int lifted = NavBar.readable(solid, bg, ink, 4.5f);
+                    tv.setTextColor((tc & 0xFF000000) | (lifted & 0xFFFFFF));
+                }
                 return;
             }
             if (view instanceof android.widget.ImageView) {
@@ -890,8 +897,22 @@ public final class Themes {
     }
 
     private static int solidBgOf(View v) {
-        android.graphics.drawable.Drawable bg = v.getBackground();
-        if (bg == null) return 0;
+        return solidDrawableColor(v.getBackground(), 0);
+    }
+
+    private static int solidDrawableColor(android.graphics.drawable.Drawable bg, int depth) {
+        if (bg == null || depth > 4) return 0;
+        if (Build.VERSION.SDK_INT >= 23 && bg instanceof android.graphics.drawable.DrawableWrapper) {
+            return solidDrawableColor(((android.graphics.drawable.DrawableWrapper) bg).getDrawable(), depth + 1);
+        }
+        if (bg instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable ld = (android.graphics.drawable.LayerDrawable) bg;
+            for (int i = ld.getNumberOfLayers() - 1; i >= 0; i--) {
+                int c = solidDrawableColor(ld.getDrawable(i), depth + 1);
+                if (c != 0) return c;
+            }
+            return 0;
+        }
         if (bg instanceof android.graphics.drawable.ColorDrawable) {
             int c = ((android.graphics.drawable.ColorDrawable) bg).getColor();
             return (c >>> 24) >= 120 ? c : 0;
@@ -1133,6 +1154,8 @@ public final class Themes {
             // remembered so far was worked out for the other one
             settled = null;
             Accent.forget();
+            Monet.clearCache();
+            ProfileM3.clearRolesCache();
         }
         return dark;
     }

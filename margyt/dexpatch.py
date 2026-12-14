@@ -2721,6 +2721,32 @@ def rewrite_everything(root: str, literals: Optional[Dict[str, str]] = None,
         counts.update(rewrite_loading(root))
     counts.update(rewrite_cards(root))
     counts.update(rewrite_frames(root, dex))
+    if dex is None or b"setPrimaryClip" in dex:
+        counts.update(rewrite_clipboard(root))
+    return counts
+
+
+CLIP_CALL = re.compile(r"invoke-virtual(/range)? (\{[^}]*\}), Landroid/content/ClipboardManager;->setPrimaryClip\(Landroid/content/ClipData;\)V")
+CLIP_HOOK = r"invoke-static\1 \2, Lcat/narezany/margyt/ShareLinks;->setPrimaryClip(Landroid/content/ClipboardManager;Landroid/content/ClipData;)V"
+
+
+def rewrite_clipboard(root: str) -> Dict[str, int]:
+    """Every link TikTok copies goes past ShareLinks, which takes the tracking off it."""
+    counts: Dict[str, int] = {}
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            if not name.endswith(".smali"):
+                continue
+            path = os.path.join(dirpath, name)
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+            if "ClipboardManager;->setPrimaryClip" not in text:
+                continue
+            text, hits = CLIP_CALL.subn(CLIP_HOOK, text)
+            if hits:
+                counts["clipboard links"] = counts.get("clipboard links", 0) + hits
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
     return counts
 
 

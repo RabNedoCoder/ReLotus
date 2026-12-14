@@ -2,9 +2,13 @@
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
+_TESTS_DIR = str(pathlib.Path(__file__).resolve().parent)
+if _TESTS_DIR not in sys.path:
+    sys.path.insert(0, _TESTS_DIR)
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 STUBS = {
     'android/graphics/Color.java':'package android.graphics;public class Color {public static int BLACK=0xff000000;}',
@@ -82,9 +86,13 @@ STUBS = {
         public interface OnWindowFocusChangeListener { void onWindowFocusChanged(boolean focus); }
         public OnGlobalLayoutListener layout; public OnPreDrawListener draw;
         public OnWindowFocusChangeListener focus;
+        public boolean isAlive(){return true;}
         public void addOnGlobalLayoutListener(OnGlobalLayoutListener v){layout=v;}
         public void addOnPreDrawListener(OnPreDrawListener v){draw=v;}
         public void addOnWindowFocusChangeListener(OnWindowFocusChangeListener v){focus=v;}
+        public void removeOnGlobalLayoutListener(OnGlobalLayoutListener v){if(layout==v)layout=null;}
+        public void removeOnPreDrawListener(OnPreDrawListener v){if(draw==v)draw=null;}
+        public void removeOnWindowFocusChangeListener(OnWindowFocusChangeListener v){if(focus==v)focus=null;}
         }''',
     'android/view/SurfaceView.java': 'package android.view; public class SurfaceView extends View {}',
     'android/view/TextureView.java': 'package android.view; public class TextureView extends View {}',
@@ -94,6 +102,7 @@ STUBS = {
         public class Activity { public android.view.Window window=new android.view.Window();
         public android.view.Window getWindow(){return window;}
         public boolean focused=true; public boolean hasWindowFocus(){return focused;}
+        public boolean destroyed=false; public boolean isDestroyed(){return destroyed;}
         public android.content.res.Resources getResources(){return new android.content.res.Resources();} }''',
     'cat/narezany/margyt/Margy.java': '''package cat.narezany.margyt;
         public class Margy { public static final String PREFS="test";

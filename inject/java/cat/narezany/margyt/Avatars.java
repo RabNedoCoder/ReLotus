@@ -124,24 +124,45 @@ public static final String KEY = "save_avatars";
 
     /** Fetch the last avatar seen and put it in the gallery. */
     public static void save(final Activity activity) {
+        if (activity == null) return;
         final UrlModel url = latest;
         final String uid = latestUid;
         if (url == null) {
-            Popup.show(activity, null, Text.AVATAR_NOTHING, null);
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                Popup.show(activity, null, Text.AVATAR_NOTHING, null);
+            }
             return;
         }
         final Context context = activity.getApplicationContext();
         Net.away("avatar", new Runnable() {
             @Override
             public void run() {
-                String address = first(url);
-                byte[] data = address == null ? null : Net.bytes(address);
+                String address = null;
+                byte[] data = null;
+                try {
+                    List urls = url.getUrlList();
+                    if (urls != null) {
+                        for (int i = 0; i < urls.size(); i++) {
+                            Object item = urls.get(i);
+                            if (item == null) continue;
+                            String candidate = String.valueOf(item);
+                            if (candidate.length() == 0) continue;
+                            data = Net.bytes(candidate);
+                            if (data != null && data.length > 0) {
+                                address = candidate;
+                                break;
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
                 final String at = data == null ? null : Gallery.save(context, data,
                         Gallery.name("avatar_" + (uid == null ? "tiktok" : uid), address, "jpg"),
                         "image/jpeg");
                 activity.runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (activity.isFinishing() || activity.isDestroyed()) return;
                         Popup.show(activity, null,
                                 at == null ? Text.AVATAR_FAILED : Text.SAVED, null);
                     }

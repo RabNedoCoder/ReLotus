@@ -34,9 +34,11 @@ final class DateInfo {
     /** Everything the sheet needs, copied out of the post so that no model object is kept alive. */
     static final class Data {
         final long seconds;
-        final String aid, author, handle;
+        final String aid, author, handle, region;
+        java.lang.ref.WeakReference<Object> post = new java.lang.ref.WeakReference<>(null);
 
-        Data(long seconds, String aid, String author, String handle) {
+        Data(long seconds, String aid, String author, String handle, String region) {
+            this.region = region == null ? "" : region;
             this.seconds = seconds;
             this.aid = aid == null ? "" : aid;
             this.author = author == null ? "" : author;
@@ -49,9 +51,13 @@ final class DateInfo {
             if (time > 100000000000L) time /= 1000L;
             if (time < 1000000000L) return null;
             Object user = NativeRead.get(post, "getAuthor");
-            return new Data(time, NativeRead.aid(post),
+            String region = NativeRead.string(NativeRead.get(post, "getRegion")).trim().toUpperCase(Locale.ROOT);
+            Data data = new Data(time, NativeRead.aid(post),
                     NativeRead.string(NativeRead.get(user, "getNickname")),
-                    NativeRead.string(NativeRead.get(user, "getUniqueId")));
+                    NativeRead.string(NativeRead.get(user, "getUniqueId")),
+                    region);
+            data.post = new java.lang.ref.WeakReference<>(post);
+            return data;
         }
     }
 
@@ -61,6 +67,9 @@ final class DateInfo {
             Object tag = cell == null ? null : cell.getTag(CELL_TAG);
             Data data = tag instanceof Data ? (Data) tag : Dates.selectedInfo;
             if (data == null || row == null) return;
+            Object post = data.post.get();
+            if (post == null && data.aid.equals(PlayerTools.aid())) post = PlayerTools.post();
+            if (post != null) { VideoStats.open(row.getContext(), post); return; }
             show(row.getContext(), data);
         } catch (Throwable error) {
             Diary.note("date info: " + error);
@@ -104,6 +113,13 @@ final class DateInfo {
                 .info("timeline", weekday, pick("День недели", "День тижня", "Day of the week"), copy(context, weekday))
                 .info("language", offset + " · " + zone.getID(), pick("Часовой пояс", "Часовий пояс", "Time zone"), copy(context, offset + " " + zone.getID()))
                 .info("public", utc, pick("По Гринвичу", "За Грінвічем", "In UTC"), copy(context, utc));
+
+        if (data.region.length() > 0) {
+            String country = new Locale("", data.region).getDisplayCountry();
+            if (country.length() == 0) country = data.region;
+            panel.section(pick("Откуда выложено", "Звідки викладено", "Posted from"))
+                    .info("public", country, pick("Страна", "Країна", "Country"), copy(context, country));
+        }
 
         panel.section(pick("Технические данные", "Технічні дані", "Technical"))
                 .info("update", String.valueOf(data.seconds), "Unix timestamp", copy(context, String.valueOf(data.seconds)));

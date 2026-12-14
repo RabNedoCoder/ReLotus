@@ -111,15 +111,16 @@ final class SupportCard {
 
             card.addView(chip(context, skin));
 
+            ProfileM3.Roles roles = ProfileM3.rolesFor(skin.page);
             TextView write = new TextView(context);
             write.setText(Local.of("Написать разработчику"));
-            write.setTextColor(onAccent());
+            write.setTextColor(roles.onPrimary);
             write.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             write.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             write.setGravity(Gravity.CENTER);
             write.setPadding(0, dp(context, 13), 0, dp(context, 13));
             GradientDrawable pill = new GradientDrawable();
-            pill.setColor(Accent.colour());
+            pill.setColor(roles.primary);
             pill.setCornerRadius(dp(context, 24));
             write.setBackground(pill);
             write.setOnClickListener(new View.OnClickListener() {
@@ -143,6 +144,7 @@ final class SupportCard {
             writeSize.topMargin = dp(context, 16);
             card.addView(write, writeSize);
 
+            Fonts.applyTree(card);
             android.widget.ScrollView scroll = new android.widget.ScrollView(context);
             scroll.addView(card);
             dialog.setContentView(scroll);
@@ -231,7 +233,9 @@ final class SupportCard {
         TextView name = new TextView(context);
         String who = Account.profileName();
         name.setText(who == null || who.length() == 0 ? Local.of("Ник") : who);
-        name.setTextColor(Accent.colour());
+        ProfileM3.Roles chipRoles = ProfileM3.rolesFor(skin.page);
+        name.setTextColor(Expressive.readable(chipRoles.primary, skin.page, skin.card,
+                skin.dark() ? 0xFFFFFFFF : 0xFF000000));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setSingleLine(true);

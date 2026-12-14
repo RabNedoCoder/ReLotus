@@ -49,7 +49,8 @@ final class ChannelBanner extends View {
 
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (pulse != null) pulse.cancel();
+        if (pulse != null) { pulse.cancel(); pulse = null; }
+        if (!Motion.enabled(getContext())) { phase = 0.5f; invalidate(); return; }
         pulse = ValueAnimator.ofFloat(0f, 1f);
         pulse.setDuration(2200L);
         pulse.setRepeatMode(ValueAnimator.REVERSE);
@@ -103,16 +104,23 @@ final class ChannelBanner extends View {
         canvas.drawPath(fold, ink);
         canvas.restore();
 
-        // Title.
+        // Title (fit within the 330u lane left of the Subscribe pill at 615u).
+        float textLane = 330 * s;
         ink.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         ink.setTextAlign(Paint.Align.LEFT);
         paint(ink,0xFFFFFFFF);
-        ink.setTextSize(64 * s);
+        float titleSize = 64 * s;
+        ink.setTextSize(titleSize);
+        float titleNeed = Math.max(ink.measureText(Text.CHANNEL_TITLE), ink.measureText("Re:lotus"));
+        if (titleNeed > textLane) ink.setTextSize(titleSize * textLane / titleNeed);
         canvas.drawText(Text.CHANNEL_TITLE, 265 * s, 102 * s, ink);
         canvas.drawText("Re:lotus", 265 * s, 168 * s, ink);
 
         // Neon line: a wide soft halo, a tight one, then the bright core on top.
-        ink.setTextSize(45 * s);
+        float newsSize = 45 * s;
+        ink.setTextSize(newsSize);
+        float newsNeed = Math.max(ink.measureText(Text.CHANNEL_NEWS_A), ink.measureText(Text.CHANNEL_NEWS_B));
+        if (newsNeed > textLane) ink.setTextSize(newsSize * textLane / newsNeed);
         float breath = 0.55f + 0.45f * phase;
         int halo = 0xFFFF9AA2;
         paint(ink,argb(Math.round(0xFF * breath), 0xFFFF9AA2));

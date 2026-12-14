@@ -36,6 +36,7 @@ public final class Brightness {
 
     private static volatile Boolean cached;
     private static volatile boolean told;
+    private static final java.util.Map<Window, Boolean> hdrClamped = new java.util.WeakHashMap<Window, Boolean>();
 
     private Brightness() {}
 
@@ -53,6 +54,11 @@ public final class Brightness {
         cached = enabled;
         SharedPreferences prefs = prefs();
         if (prefs != null) prefs.edit().putBoolean(KEY, enabled).apply();
+        try {
+            Activity current = Screen.now();
+            if (current != null) current.runOnUiThread(() -> apply(current));
+        } catch (Throwable ignored) {
+        }
     }
 
     private static SharedPreferences prefs() {
@@ -88,10 +94,18 @@ public final class Brightness {
 
     /** A screen came up, perhaps with a brightness it was given before the setting was on. */
     static void apply(Activity activity) {
-        if (activity == null || !isEnabled()) return;
+        if (activity == null) return;
         try {
             Window window = activity.getWindow();
             if (window == null) return;
+            if (!isEnabled()) {
+                boolean wasClamped;
+                synchronized (hdrClamped) {
+                    wasClamped = hdrClamped.remove(window) != null;
+                }
+                if (wasClamped && Build.VERSION.SDK_INT >= 35) window.setDesiredHdrHeadroom(0f);
+                return;
+            }
             WindowManager.LayoutParams now = window.getAttributes();
             if (now != null && now.screenBrightness >= 0f) {
                 now.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
@@ -102,7 +116,12 @@ public final class Brightness {
             if (Build.VERSION.SDK_INT >= 26 && window.getColorMode() == ActivityInfo.COLOR_MODE_HDR) {
                 window.setColorMode(ActivityInfo.COLOR_MODE_DEFAULT);
             }
-            if (Build.VERSION.SDK_INT >= 35) window.setDesiredHdrHeadroom(1f);
+            if (Build.VERSION.SDK_INT >= 35) {
+                window.setDesiredHdrHeadroom(1f);
+                synchronized (hdrClamped) {
+                    hdrClamped.put(window, Boolean.TRUE);
+                }
+            }
         } catch (Throwable error) {
             Diary.detail("brightness: " + error);
         }

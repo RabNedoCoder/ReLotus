@@ -87,6 +87,11 @@ final class MinimalFeed {
         SharedPreferences p = prefs();
         if (p != null) p.edit().putBoolean(KEY, on).apply();
         FeedHide.reloadSettings();
+        synchronized (ATTACHED) {
+            for (Controller ctrl : ATTACHED.values()) {
+                if (ctrl != null) ctrl.refreshSoon();
+            }
+        }
     }
 
     private static final WeakHashMap<View, Controller> ATTACHED = new WeakHashMap<>();
@@ -131,6 +136,8 @@ final class MinimalFeed {
         private boolean wasOnFeed = true;
         private int lastThemeSig = 0;
         private boolean lastLikedState = false;
+        private boolean avatarFallbackShown = false;
+        private int lastBottomMargin = -1;
         private long lastTick = 0L;
 
         Controller(Activity activity, View decor) {
@@ -146,19 +153,48 @@ final class MinimalFeed {
             coverBtnId = ctx.getResources().getIdentifier("pnm", "id", pack);
         }
 
+        void refreshSoon() {
+            lastTick = 0L;
+            View decor = decorRef.get();
+            if (decor != null) {
+                decor.post(() -> {
+                    if (!isEnabled()) restoreAll();
+                    decor.invalidate();
+                });
+            }
+        }
+
+        private void enforceHiddenRail() {
+            for (int i = hiddenRailViews.size() - 1; i >= 0; i--) {
+                View v = hiddenRailViews.get(i).get();
+                if (v == null) {
+                    hiddenRailViews.remove(i);
+                } else if (Boolean.TRUE.equals(v.getTag(HIDDEN_TAG))) {
+                    if (v.getAlpha() != 0f) v.setAlpha(0f);
+                    if (v.getTranslationX() < 3000f) v.setTranslationX(4000f);
+                }
+            }
+        }
+
         @Override
         public boolean onPreDraw() {
-            // Enforce zero-flicker nav bar hiding every frame (prevents flash on 2x speed hold)
-            if (isEnabled() && wasOnFeed && !navExpanded) {
-                hideNavBar(navBarRef.get());
+            Activity act = host.get();
+            View decor = decorRef.get();
+            if (act == null || decor == null || act.isFinishing() || act.isDestroyed()) {
+                if (decor != null) {
+                    ViewTreeObserver vto = decor.getViewTreeObserver();
+                    if (vto != null && vto.isAlive()) vto.removeOnPreDrawListener(this);
+                }
+                return true;
+            }
+            // Enforce zero-flicker nav bar & right rail hiding every frame (prevents flash on 2x speed hold / restyle)
+            if (isEnabled() && wasOnFeed) {
+                if (!navExpanded) hideNavBar(navBarRef.get());
+                enforceHiddenRail();
             }
             long now = SystemClock.uptimeMillis();
             if (now - lastTick < 120L) return true;
             lastTick = now;
-
-            Activity act = host.get();
-            View decor = decorRef.get();
-            if (act == null || decor == null || act.isFinishing() || act.isDestroyed()) return true;
 
             try {
                 if (!isEnabled()) {
@@ -421,9 +457,11 @@ final class MinimalFeed {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             // Sit cleanly below the seekbar right above the gesture pill
-            rootLp.bottomMargin = Math.max(dp(u, 6f), bottomInset - dp(u, 2f));
+            lastBottomMargin = Math.max(dp(u, 6f), bottomInset - dp(u, 2f));
+            rootLp.bottomMargin = lastBottomMargin;
             hostFrame.addView(barRoot, rootLp);
             lastThemeSig = 0;
+            avatarFallbackShown = false;
         }
 
         private void updateOverlay(View decor, View activeLike, View page) {
@@ -431,15 +469,28 @@ final class MinimalFeed {
             float u = decor.getResources().getDisplayMetrics().density;
             ProfileM3.Roles r = ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF);
             boolean liked = isSlotLiked(activeLike);
-            int sig = r.high ^ (r.ink * 31) ^ (r.primary * 131) ^ (FrutigerAero.isEnabled() ? 7 : 0);
+            int sig = r.high ^ (r.ink * 31) ^ (r.primary * 131);
 
-            if (sig != lastThemeSig) {
+            int nextBottomMargin = Math.max(dp(u, 6f), getNavBarInset(decor, u) - dp(u, 2f));
+            if (nextBottomMargin != lastBottomMargin && barRoot.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                lastBottomMargin = nextBottomMargin;
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) barRoot.getLayoutParams();
+                lp.bottomMargin = nextBottomMargin;
+                barRoot.setLayoutParams(lp);
+            }
+
+            boolean themeChanged = sig != lastThemeSig;
+            if (themeChanged) {
                 lastThemeSig = sig;
                 int surfaceCol = (r.high & 0x00FFFFFF) | 0xEC000000;
                 backBtn.setBackground(pillDrawable(surfaceCol, r.ink, 22f * u));
                 backBtn.setImageDrawable(new PathGlyph(BACK_PATH, dp(u, 21f), r.ink));
 
                 pill.setBackground(pillDrawable(surfaceCol, r.ink, 22f * u));
+                likeBtn.setBackground(iconRipple(r.ink));
+                commentBtn.setBackground(iconRipple(r.ink));
+                shareBtn.setBackground(iconRipple(r.ink));
+                avatarSlot.setBackground(iconRipple(r.ink));
                 commentBtn.setImageDrawable(new PathGlyph(COMMENT_PATH, dp(u, 20f), r.ink));
                 shareBtn.setImageDrawable(new PathGlyph(SHARE_PATH, dp(u, 20f), r.ink));
 
@@ -458,11 +509,15 @@ final class MinimalFeed {
 
             Drawable avatarDrawable = authorImg != null ? authorImg.getDrawable() : null;
             if (avatarDrawable != null) {
-                avatarImg.setColorFilter(null);
-                avatarImg.setBackground(null);
-                avatarImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                avatarImg.setImageDrawable(avatarDrawable);
-            } else {
+                if (avatarImg.getDrawable() != avatarDrawable || avatarFallbackShown) {
+                    avatarFallbackShown = false;
+                    avatarImg.setColorFilter(null);
+                    avatarImg.setBackground(null);
+                    avatarImg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    avatarImg.setImageDrawable(avatarDrawable);
+                }
+            } else if (!avatarFallbackShown || themeChanged) {
+                avatarFallbackShown = true;
                 GradientDrawable fb = new GradientDrawable();
                 fb.setShape(GradientDrawable.OVAL);
                 fb.setColor(r.secondary);
@@ -548,18 +603,17 @@ final class MinimalFeed {
     }
 
     private static Drawable pillDrawable(int fill, int rippleInk, float radiusPx) {
-        Drawable base;
-        if (FrutigerAero.isEnabled()) {
-            base = FrutigerAero.glassDrawable(fill, new float[] {
-                    radiusPx, radiusPx, radiusPx, radiusPx,
-                    radiusPx, radiusPx, radiusPx, radiusPx});
-        } else {
-            GradientDrawable gd = new GradientDrawable();
-            gd.setColor(fill);
-            gd.setCornerRadius(radiusPx);
-            base = gd;
-        }
-        return new RippleDrawable(ColorStateList.valueOf((rippleInk & 0x00FFFFFF) | 0x26000000), base, null);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(fill);
+        gd.setCornerRadius(radiusPx);
+        return new RippleDrawable(ColorStateList.valueOf((rippleInk & 0x00FFFFFF) | 0x26000000), gd, null);
+    }
+
+    private static Drawable iconRipple(int rippleInk) {
+        GradientDrawable mask = new GradientDrawable();
+        mask.setShape(GradientDrawable.OVAL);
+        mask.setColor(0xFFFFFFFF);
+        return new RippleDrawable(ColorStateList.valueOf((rippleInk & 0x00FFFFFF) | 0x26000000), null, mask);
     }
 
     /**
@@ -720,7 +774,7 @@ final class MinimalFeed {
                     Object o = list.get(i);
                     if (!(o instanceof View)) continue;
                     View w = (View) o;
-                    if (w == mainDecor || w.getVisibility() != View.VISIBLE) continue;
+                    if (w == mainDecor || w.getVisibility() != View.VISIBLE || w.getAlpha() <= 0.05f) continue;
                     if (w.getWidth() >= screenW * 0.40f && w.getHeight() >= screenH * 0.30f) {
                         return true;
                     }
@@ -812,12 +866,22 @@ final class MinimalFeed {
     }
 
     private static int getNavBarInset(View decor, float u) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                WindowInsets wi = decor.getRootWindowInsets();
+                if (wi != null) {
+                    int b = wi.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                    if (b > 0) return b;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         if (Build.VERSION.SDK_INT >= 23) {
             try {
                 WindowInsets wi = decor.getRootWindowInsets();
                 if (wi != null) {
                     int b = wi.getSystemWindowInsetBottom();
-                    if (b > 0) return b;
+                    if (b > 0 && b <= dp(u, 96f)) return b;
                 }
             } catch (Throwable ignored) {
             }

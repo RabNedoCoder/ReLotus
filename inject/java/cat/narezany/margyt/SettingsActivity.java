@@ -180,6 +180,332 @@ public class SettingsActivity extends Activity {
         rebuild();
         maybeAskForSupport();
         if(getIntent().getBooleanExtra("margyt_tutorial",false))root.postDelayed(()->Tutorial.show(this),350L);
+        openStats(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openStats(intent);
+    }
+
+    private Bundle stats;
+    private static final int STATS_PAGE = 96;
+    private int chartKind = 1;
+    private long[][] chartPoints;
+
+    private void openStats(Intent intent) {
+        Bundle given = intent == null ? null : intent.getBundleExtra(VideoStats.EXTRA);
+        if (given == null) return;
+        stats = given;
+        settingsGroup = STATS_PAGE;
+        searchQuery = "";
+        rebuild();
+    }
+
+    private static String whole(long n) {
+        return String.format(Locale.ROOT, "%,d", n).replace(',', '\u00A0');
+    }
+
+    private static String share(long part, long of) {
+        if (of <= 0) return "—";
+        return String.format(Locale.ROOT, "%.2f%%", part * 100.0 / of).replace('.', ',');
+    }
+
+    private static String compact(long n) {
+        if (n < 10_000) return whole(n);
+        if (n < 1_000_000) return String.format(Locale.ROOT, "%.1f", n / 1000.0).replace('.', ',').replace(",0", "") + " " + Local.of("тыс.");
+        if (n < 1_000_000_000) return String.format(Locale.ROOT, "%.1f", n / 1_000_000.0).replace('.', ',').replace(",0", "") + " " + Local.of("млн");
+        return String.format(Locale.ROOT, "%.1f", n / 1_000_000_000.0).replace('.', ',').replace(",0", "") + " " + Local.of("млрд");
+    }
+
+    private String postLink(Bundle s) {
+        String handle = s.getString("handle", "");
+        return "https://www.tiktok.com/@" + (handle.length() > 0 ? handle : "_") + (s.getInt("images") > 0 ? "/photo/" : "/video/") + s.getString("aid", "");
+    }
+
+    private String statsText(Bundle s) {
+        long views = s.getLong("play");
+        StringBuilder out = new StringBuilder();
+        out.append(Local.of("Статистика видео")).append(" @").append(s.getString("handle", "")).append('\n');
+        out.append(Local.of("Просмотры")).append(": ").append(whole(views)).append('\n');
+        out.append(Local.of("Лайки")).append(": ").append(whole(s.getLong("digg"))).append(" (").append(share(s.getLong("digg"), views)).append(")\n");
+        out.append(Local.of("Комментарии")).append(": ").append(whole(s.getLong("comment"))).append('\n');
+        out.append(Local.of("Поделились")).append(": ").append(whole(s.getLong("share"))).append('\n');
+        out.append(Local.of("Сохранили")).append(": ").append(whole(s.getLong("collect"))).append('\n');
+        long engaged = s.getLong("digg") + s.getLong("comment") + s.getLong("share") + s.getLong("collect");
+        out.append(Local.of("Вовлечённость")).append(": ").append(share(engaged, views)).append('\n');
+        if (s.getLong("created") > 0) out.append(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.LONG,
+                java.text.DateFormat.SHORT).format(new java.util.Date(s.getLong("created") * 1000L))).append('\n');
+        out.append(postLink(s)).append("\n\nRe:lotus");
+        return out.toString();
+    }
+
+    private void shareStats() {
+        if (stats == null) return;
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_TEXT, statsText(stats));
+        startActivity(Intent.createChooser(send, Local.of("Поделиться статистикой")));
+    }
+
+    private View statRow(String picture, String title, String value) {
+        final String copied = value;
+        return actionRow(picture, title, value, () -> {
+            try {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                        .setPrimaryClip(android.content.ClipData.newPlainText(title, copied));
+                Toast.makeText(this, Text.COPIED, Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    private View tile(String picture, String name, long value, String under) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(dp(16), dp(12), dp(12), dp(12));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView glyph = new ImageView(this);
+        glyph.setImageDrawable(SettingsGlyph.make(picture, accentInk()));
+        head.addView(glyph, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        TextView label = detail(name);
+        label.setPadding(dp(6), 0, 0, 0);
+        head.addView(label);
+        tile.addView(head);
+        TextView number = new TextView(this);
+        number.setText(compact(value));
+        number.setTextColor(skin.text);
+        number.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        number.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        number.setPadding(0, dp(4), 0, 0);
+        tile.addView(number);
+        if (under != null && under.length() > 0) tile.addView(detail(under));
+        final String copied = whole(value);
+        tile.setOnClickListener(v -> {
+            try {
+                ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                        .setPrimaryClip(android.content.ClipData.newPlainText(name, copied));
+                Toast.makeText(this, Text.COPIED, Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {
+            }
+        });
+        Motion.press(tile);
+        return tile;
+    }
+
+    private LinearLayout pair(View left, View right) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (right != null) row.addView(right, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        else row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        return row;
+    }
+
+    private interface SegmentPick { void pick(int index); }
+
+    private View segmented(final String[] labels, final int selected, final SegmentPick onPick) {
+        final ProfileM3.Roles roles = ProfileM3.rolesFor(skin.page);
+        LinearLayout track = new LinearLayout(this);
+        track.setOrientation(LinearLayout.HORIZONTAL);
+        track.setPadding(dp(4), dp(4), dp(4), dp(4));
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setColor(roles.high);
+        trackBg.setCornerRadius(dp(20));
+        track.setBackground(trackBg);
+        LinearLayout.LayoutParams wrap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wrap.setMargins(dp(16), dp(12), dp(16), dp(4));
+        track.setLayoutParams(wrap);
+        final TextView[] tabs = new TextView[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView tab = new TextView(this);
+            tab.setText(labels[i]);
+            tab.setGravity(Gravity.CENTER);
+            tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            tab.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            tab.setPadding(dp(8), dp(8), dp(8), dp(8));
+            boolean active = i == selected;
+            tab.setTextColor(active ? roles.onSecondary : roles.variant);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(active ? roles.secondary : Color.TRANSPARENT);
+            bg.setCornerRadius(dp(16));
+            tab.setBackground(bg);
+            tabs[i] = tab;
+            tab.setOnClickListener(v -> {
+                for (int k = 0; k < tabs.length; k++) {
+                    boolean on = k == idx;
+                    tabs[k].setTextColor(on ? roles.onSecondary : roles.variant);
+                    ((GradientDrawable) tabs[k].getBackground()).setColor(on ? roles.secondary : Color.TRANSPARENT);
+                }
+                onPick.pick(idx);
+            });
+            track.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return track;
+    }
+
+    private final class StatsChart extends View {
+        final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), area = new Paint(Paint.ANTI_ALIAS_FLAG),
+                text = new Paint(Paint.ANTI_ALIAS_FLAG), dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.Path path = new android.graphics.Path(), fill = new android.graphics.Path();
+
+        StatsChart() {
+            super(SettingsActivity.this);
+            line.setStyle(Paint.Style.STROKE);
+            line.setStrokeWidth(getResources().getDisplayMetrics().density * 2.5f);
+            line.setStrokeCap(Paint.Cap.ROUND);
+            line.setStrokeJoin(Paint.Join.ROUND);
+            text.setTextSize(dp(11));
+        }
+
+        @Override protected void onMeasure(int w, int h) { setMeasuredDimension(MeasureSpec.getSize(w), dp(170)); }
+
+        @Override protected void onDraw(Canvas canvas) {
+            long[][] points = chartPoints;
+            int accent = Accent.colour() | 0xFF000000;
+            text.setColor(skin.muted());
+            float left = dp(16), right = getWidth() - dp(16), top = dp(14), bottom = getHeight() - dp(26);
+            if (points == null) { canvas.drawText(Local.of("Загружаю..."), left, getHeight() / 2f, text); return; }
+            if (points.length < 2) {
+                canvas.drawText(Local.of("Истории пока мало: точки добавляются,"), left, getHeight() / 2f - dp(8), text);
+                canvas.drawText(Local.of("когда вы повторно открываете ролик в Re:lotus."), left, getHeight() / 2f + dp(10), text);
+                return;
+            }
+            long t0 = points[0][0], t1 = points[points.length - 1][0];
+            long low = Long.MAX_VALUE, high = 0;
+            for (long[] p : points) { low = Math.min(low, p[chartKind]); high = Math.max(high, p[chartKind]); }
+            if (high == low) high = low + 1;
+            path.reset(); fill.reset();
+            for (int i = 0; i < points.length; i++) {
+                float x = left + (right - left) * (points[i][0] - t0) / (float) Math.max(1, t1 - t0);
+                float y = bottom - (bottom - top) * (points[i][chartKind] - low) / (float) (high - low);
+                if (i == 0) { path.moveTo(x, y); fill.moveTo(x, bottom); }
+                else path.lineTo(x, y);
+                fill.lineTo(x, y);
+                if (i == points.length - 1) {
+                    fill.lineTo(x, bottom); fill.close();
+                    area.setShader(new android.graphics.LinearGradient(0, top, 0, bottom, (accent & 0xFFFFFF) | 0x55000000,
+                            accent & 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP));
+                    canvas.drawPath(fill, area);
+                    line.setColor(accent);
+                    canvas.drawPath(path, line);
+                    dot.setColor(accent);
+                    canvas.drawCircle(x, y, dp(4), dot);
+                }
+            }
+            java.text.DateFormat day = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);
+            canvas.drawText(day.format(new java.util.Date(t0 * 1000L)), left, getHeight() - dp(8), text);
+            String end = day.format(new java.util.Date(t1 * 1000L));
+            canvas.drawText(end, right - text.measureText(end), getHeight() - dp(8), text);
+            canvas.drawText(compact(high), left, top + dp(4), text);
+            canvas.drawText("+" + compact(high - low), right - text.measureText("+" + compact(high - low)), top + dp(4), text);
+        }
+    }
+
+    private void statsPage() {
+        final Bundle s = stats;
+        if (s == null) return;
+        long views = s.getLong("play"), likes = s.getLong("digg"), comments = s.getLong("comment"),
+                shares = s.getLong("share"), saves = s.getLong("collect"), downloads = s.getLong("download"),
+                reposts = s.getLong("repost");
+        long created = s.getLong("created");
+        long now = System.currentTimeMillis() / 1000L;
+        float hours = created > 0 ? Math.max(1f / 60f, (now - created) / 3600f) : 0f;
+
+        LinearLayout head = card();
+        LinearLayout who = row();
+        who.addView(icon("account_circle"));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(label(s.getString("author", "")));
+        String when = "";
+        if (created > 0) {
+            long age = now - created;
+            when = age < 3600 ? (age / 60) + " " + Local.of("мин") : age < 86400 ? (age / 3600) + " " + Local.of("ч")
+                    : (age / 86400) + " " + Local.of("дн");
+            when = "  ·  " + when + " " + Local.of("назад");
+        }
+        words.addView(detail("@" + s.getString("handle", "") + when));
+        who.addView(words, grow());
+        head.addView(who);
+        String desc = s.getString("desc", "");
+        if (desc.length() > 0) {
+            TextView text = detail(desc);
+            text.setMaxLines(3);
+            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            text.setPadding(dp(20), 0, dp(20), dp(12));
+            head.addView(text);
+        }
+        column.addView(wrap(head));
+
+        LinearLayout grid = card();
+        grid.addView(pair(tile("play_circle", Local.of("Просмотры"), views,
+                hours > 0 ? compact(Math.round(views / hours)) + " " + Local.of("в час") : null),
+                tile("flare", Local.of("Вовлечённость"), 0, null)));
+        LinearLayout first = (LinearLayout) ((LinearLayout) grid.getChildAt(0)).getChildAt(1);
+        ((TextView) first.getChildAt(1)).setText(share(likes + comments + shares + saves, views));
+        grid.addView(pair(tile("favorite_border", Local.of("Лайки"), likes, share(likes, views)),
+                tile("chat", Local.of("Комментарии"), comments, share(comments, views))));
+        grid.addView(pair(tile("share", Local.of("Поделились"), shares, share(shares, views)),
+                tile("star", Local.of("Сохранили"), saves, share(saves, views))));
+        if (reposts > 0 || downloads > 0) grid.addView(pair(tile("repeat", Local.of("Репосты"), reposts, null),
+                downloads > 0 ? tile("download", Local.of("Скачали"), downloads, null) : null));
+        column.addView(wrap(grid));
+
+        column.addView(section(Local.of("Динамика")));
+        LinearLayout chartCard = card();
+        final StatsChart chart = new StatsChart();
+        chartCard.addView(segmented(new String[] {Local.of("Просмотры"), Local.of("Лайки"), Local.of("Комменты")},
+                chartKind - 1, at -> { chartKind = at + 1; chart.invalidate(); }));
+        chartCard.addView(chart);
+        column.addView(wrap(chartCard));
+        final String aid = s.getString("aid", "");
+        if (aid.length() > 0) VideoStats.history(aid, points -> {
+            long[] latest = {now, views, likes, comments, shares, saves};
+            if (points.length == 0 || points[points.length - 1][0] < now - 600) {
+                long[][] more = java.util.Arrays.copyOf(points, points.length + 1);
+                more[points.length] = latest;
+                points = more;
+            }
+            chartPoints = points;
+            chart.invalidate();
+        });
+
+        column.addView(section(Local.of("Подробно")));
+        LinearLayout more = card();
+        if (created > 0) more.addView(statRow("schedule", Local.of("Опубликовано"), java.text.DateFormat.getDateTimeInstance(
+                java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(new java.util.Date(created * 1000L))));
+        String region = s.getString("region", "");
+        if (region.length() > 0) {
+            String name = new Locale("", region.toUpperCase(Locale.ROOT)).getDisplayCountry();
+            more.addView(statRow("public", Local.of("Регион"), name.length() > 0 ? name : region));
+        }
+        long duration = s.getLong("duration");
+        StringBuilder file = new StringBuilder();
+        if (s.getInt("images") > 0) file.append(s.getInt("images")).append(' ').append(Local.of("фото"));
+        else if (duration > 0) file.append(String.format(Locale.ROOT, "%d:%02d", duration / 60000, (duration / 1000) % 60));
+        if (s.getLong("width") > 0) file.append(file.length() > 0 ? " · " : "").append(s.getLong("width")).append('×').append(s.getLong("height"));
+        if (s.getLong("bitrate") > 0) file.append(" · ").append(String.format(Locale.ROOT, "%.1f", s.getLong("bitrate") / 1_000_000.0).replace('.', ','))
+                .append(' ').append(Local.of("Мбит/с"));
+        if (file.length() > 0) more.addView(statRow("hd", Local.of("Файл"), file.toString()));
+        if (s.getString("music", "").length() > 0) more.addView(statRow("music_note", Local.of("Звук"),
+                s.getString("music", "") + (s.getString("music_author", "").length() > 0 ? " · " + s.getString("music_author", "") : "")));
+        java.util.ArrayList<String> tags = s.getStringArrayList("tags");
+        if (tags != null && !tags.isEmpty()) {
+            StringBuilder all = new StringBuilder();
+            for (String tag : tags) all.append(all.length() > 0 ? " " : "").append('#').append(tag);
+            more.addView(statRow("text_fields", Local.of("Хэштеги"), all.toString()));
+        }
+        if (s.getBoolean("ad")) more.addView(statRow("info", Local.of("Реклама"), Local.of("да")));
+        if (s.getBoolean("ai")) more.addView(statRow("info", Local.of("Сделано с ИИ"), Local.of("да")));
+        more.addView(statRow("link", Local.of("Ссылка"), postLink(s)));
+        more.addView(statRow("fingerprint", "ID", aid));
+        column.addView(wrap(more));
+        column.addView(wrap(actionRow("share", Local.of("Поделиться статистикой"), null, this::shareStats)));
     }
 
     void tutorialStep(int step) {
@@ -208,10 +534,17 @@ public class SettingsActivity extends Activity {
         try {
             getWindow().setStatusBarColor(skin.page);
             getWindow().setNavigationBarColor(skin.page);
-            if (!skin.dark()) {
-                getWindow().getDecorView().setSystemUiVisibility(
-                        View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            View decor = getWindow().getDecorView();
+            int vis = decor.getSystemUiVisibility();
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                if (!skin.dark()) vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                else vis &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
             }
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                if (!skin.dark()) vis |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                else vis &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(vis);
         } catch (Throwable ignored) {
         }
     }
@@ -233,17 +566,11 @@ public class SettingsActivity extends Activity {
         disclosureBodies.clear();disclosureArrows.clear();renderDisclosureKey=null;
         column.removeAllViews();
         if (root != null) {
-            if (FrutigerAero.isEnabled()) {
-                root.setBackgroundDrawable(FrutigerAero.backdropDrawable(skin.page, Accent.colour(), skin.dark()));
-            } else {
-                root.setBackgroundColor(skin.page);
-            }
+            root.setBackgroundColor(skin.page);
         }
         if (header != null) {
             header.removeAllViews();
-            header.setBackgroundColor(FrutigerAero.isEnabled()
-                    ? android.graphics.Color.TRANSPARENT
-                    : skin.page);
+            header.setBackgroundColor(skin.page);
             header.addView(backArrow());
             header.setElevation(0f);
         }
@@ -261,6 +588,12 @@ public class SettingsActivity extends Activity {
             flagsPage();
             showRestartBar();
             restoreScroll(previousScroll);
+            return;
+        }
+        if (settingsGroup == STATS_PAGE) {
+            column.addView(title(Local.of("Статистика видео")));
+            statsPage();
+            restoreScroll(0);
             return;
         }
         // the mark, above the name, and it can be turned
@@ -530,6 +863,9 @@ public class SettingsActivity extends Activity {
         video.addView(liveToggleRow("language", Local.of("Страна видео у ника"), RegionFlag.isEnabled(),
                 RegionFlag::setEnabled));
         video.addView(line());
+        video.addView(liveToggleRow("link", Local.of("Чистые ссылки при отправке"), ShareLinks.enabled(),
+                ShareLinks::setEnabled));
+        video.addView(line());
         String[] dateStyles = {"2 единицы: «2 мес. 3 дн. назад»", "1 единица: «3 дн. назад»", "Дата: 15.10.2026"};
         video.addView(actionRow("schedule", Local.of("Формат даты"), dateStyles[Dates.style()], () ->
                 new ModDialog.Builder(this).setItems(dateStyles, (dialog, index) -> {
@@ -543,6 +879,24 @@ public class SettingsActivity extends Activity {
         }));
         video.addView(caption(Text.OWN_BRIGHTNESS_NOTE));
         column.addView(wrap(video));
+
+        column.addView(section(SPONSOR));
+        LinearLayout sponsor = card();
+        sponsor.addView(liveToggleRow("fast_forward", Local.of("Спонсор-блок"), SponsorBlock.enabled(), on -> {
+            SponsorBlock.set(SponsorBlock.KEY_ON, on);
+            rebuildAfterSwitchAnimation();
+        }));
+        sponsor.addView(quiet(Local.of("Отмеченные вами рекламные отрезки пропускаются автоматически, а вернуться можно кнопкой «Вернуть». Чтобы отметить рекламу, зажмите «Поделиться» и выберите «Отметить рекламу».")));
+        if (SponsorBlock.enabled()) {
+            sponsor.addView(line());
+            sponsor.addView(liveToggleRow("fast_forward", Local.of("Пропускать рекламу"), SponsorBlock.skipOn(),
+                    on -> SponsorBlock.set(SponsorBlock.KEY_SKIP, on)));
+            sponsor.addView(quiet(Local.of("Выключи, если хочешь только видеть рекламу на шкале.")));
+            sponsor.addView(line());
+            sponsor.addView(liveToggleRow("timeline", Local.of("Показывать рекламу красным на шкале"), SponsorBlock.marksOn(),
+                    on -> SponsorBlock.set(SponsorBlock.KEY_MARKS, on)));
+        }
+        column.addView(wrap(sponsor));
 
         column.addView(section(Text.FPS));
         LinearLayout fps = card();
@@ -903,7 +1257,7 @@ public class SettingsActivity extends Activity {
             chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             chip.setPadding(dp(8), dp(3), dp(8), dp(3));
             GradientDrawable back = new GradientDrawable();
-            back.setColor(Accent.colour());
+            back.setColor(ProfileM3.rolesFor(skin.page).primary);
             back.setCornerRadius(dp(12));
             chip.setBackground(back);
             LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(
@@ -966,10 +1320,11 @@ public class SettingsActivity extends Activity {
         if (pending && restartBar instanceof LinearLayout) {
             LinearLayout bar = (LinearLayout)restartBar;
             styleRestartBar(bar);
-            restartSymbol.colour(Accent.colour());
+            ProfileM3.Roles restartRoles = ProfileM3.rolesFor(skin.page);
+            restartSymbol.colour(restartRoles.primary);
             restartWhy.setTextColor(skin.text);
             restartAction.setTextColor(onAccent());
-            restartBackground.setColor(Accent.colour());
+            restartBackground.setColor(restartRoles.primary);
         }
         // Keep an existing bar in place: rebuilding rows must not replay its entrance.
         if (!pending && restartBar != null) {
@@ -1069,7 +1424,7 @@ public class SettingsActivity extends Activity {
         go.setGravity(Gravity.CENTER);
         go.setPadding(0, dp(11), 0, dp(11));
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(Accent.colour());
+        pill.setColor(ProfileM3.rolesFor(skin.page).primary);
         pill.setCornerRadius(dp(14));
         go.setBackground(pill);
         go.setOnClickListener(v -> showDonations());
@@ -1489,7 +1844,7 @@ public class SettingsActivity extends Activity {
             row.setOnClickListener(v -> {
                 disclosureKey = "countriesOpen";
                 countriesOpen = !countriesOpen;
-                rebuildAfterReveal(false);
+                rebuildAfterReveal(countriesOpen);
             });
         }
         return sized(row, 60);
@@ -1507,7 +1862,7 @@ public class SettingsActivity extends Activity {
                 + "  ·  " + country[Margy.ISO].toUpperCase(Locale.US)));
         row.addView(text, grow());
 
-        if (selected) row.addView(new Check(this, Accent.colour()));
+        if (selected) row.addView(new Check(this, accentInk()));
 
         row.setOnClickListener(v -> {
             Margy.setIso(country[Margy.ISO]);
@@ -1698,7 +2053,7 @@ public class SettingsActivity extends Activity {
         view.setGravity(Gravity.CENTER);
         view.setPadding(0, dp(15), 0, dp(15));
         // a full pill that squares off a little while it is held
-        view.setBackground(Expressive.tile(this, Accent.colour(), 0x33FFFFFF, dp(28), dp(28), dp(12)));
+        view.setBackground(Expressive.tile(this, ProfileM3.rolesFor(skin.page).primary, 0x33FFFFFF, dp(28), dp(28), dp(12)));
         view.setOnClickListener(v -> action.run());
 
         LinearLayout holder = new LinearLayout(this);
@@ -2146,7 +2501,7 @@ public class SettingsActivity extends Activity {
             }
         }
         row.addView(name, grow());
-        if (chosen) row.addView(new Check(this, Accent.colour()));
+        if (chosen) row.addView(new Check(this, accentInk()));
         row.setOnClickListener(v -> action.run());
         return sized(row, 52);
     }
@@ -2240,7 +2595,7 @@ public class SettingsActivity extends Activity {
             row.addView(shot, size);
 
             row.addView(label(Launcher.nameOf(which)), grow());
-            if (which.equals(now)) row.addView(new Check(this, Accent.colour()));
+            if (which.equals(now)) row.addView(new Check(this, accentInk()));
             row.setOnClickListener(v -> {
                 Launcher.choose(this, which);
                 rebuild();
@@ -2305,54 +2660,6 @@ public class SettingsActivity extends Activity {
         panel.view(toggleRow("tune", Local.of("Сдвиг кнопок, аватара и обложки от края"), Md3.partOn(Md3.PART_SHIFT), on -> Md3.setPart(Md3.PART_SHIFT, on)));
         panel.view(toggleRow("tune", Local.of("Капсула под вкладками сверху"), Md3.partOn(Md3.PART_TABS), on -> Md3.setPart(Md3.PART_TABS, on)));
         panel.view(toggleRow("tune", Local.of("Круги у LIVE и поиска"), Md3.partOn(Md3.PART_DISCS), on -> Md3.setPart(Md3.PART_DISCS, on)));
-        panel.quiet(Local.of("Закрыть"), null).show();
-    }
-
-    private void showAeroSettings() {
-        Panel panel = Panel.with(this, skin, Local.of("Настройки Frutiger Aero"));
-        panel.text(Local.of("Фон экрана настроек и профиля"));
-        String[] backdrops = {
-                Local.of("Аква-небо"),
-                Local.of("Изумрудная аврора"),
-                Local.of("Глубокий океан"),
-                Local.of("Без фона (только стёкла)")
-        };
-        for (int i = 0; i < backdrops.length; i++) {
-            final int mode = i;
-            panel.view(pickRow(backdrops[i], FrutigerAero.backdropStyle() == mode, null, () -> {
-                FrutigerAero.setBackdropStyle(mode);
-                rebuild();
-                panel.close();
-                showAeroSettings();
-            }));
-        }
-        panel.view(toggleRow("flare", Local.of("Мыльные пузыри на фоне"),
-                FrutigerAero.bubblesEnabled(), on -> {
-                    FrutigerAero.setBubblesEnabled(on);
-                    rebuild();
-                }));
-        panel.view(toggleRow("star", Local.of("Глянцевые 3D-иконки"),
-                FrutigerAero.iconsEnabled(), on -> {
-                    FrutigerAero.setIconsEnabled(on);
-                    markChanged();
-                    rebuild();
-                }));
-        panel.text(Local.of("Сила глянца и бликов"));
-        String[] glossNames = {
-                Local.of("Мягкий (55%)"),
-                Local.of("Стандарт (85%)"),
-                Local.of("Максимум (100%)")
-        };
-        int[] glossVals = {55, 85, 100};
-        for (int i = 0; i < glossNames.length; i++) {
-            final int pct = glossVals[i];
-            panel.view(pickRow(glossNames[i], FrutigerAero.glossStrength() == pct, null, () -> {
-                FrutigerAero.setGlossStrength(pct);
-                rebuild();
-                panel.close();
-                showAeroSettings();
-            }));
-        }
         panel.quiet(Local.of("Закрыть"), null).show();
     }
 
@@ -2599,7 +2906,7 @@ public class SettingsActivity extends Activity {
         beta.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         beta.setPadding(dp(8), dp(3), dp(8), dp(3));
         GradientDrawable chip = new GradientDrawable();
-        chip.setColor(Accent.colour());
+        chip.setColor(ProfileM3.rolesFor(skin.page).primary);
         chip.setCornerRadius(dp(12));
         beta.setBackground(chip);
         LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(
@@ -2867,7 +3174,7 @@ public class SettingsActivity extends Activity {
 
         TextView plus = new TextView(this);
         plus.setText("+");
-        plus.setTextColor(Accent.colour());
+        plus.setTextColor(accentInk());
         plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         plus.setPadding(dp(12), 0, 0, 0);
         row.addView(plus);
@@ -3635,7 +3942,8 @@ public class SettingsActivity extends Activity {
     private TextView diaryAction(String text) {
         TextView action = new TextView(this);
         action.setText(text);
-        action.setTextColor(Accent.colour());
+        int diaryInk = accentInk();
+        action.setTextColor(diaryInk);
         action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         action.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         action.setGravity(Gravity.CENTER);
@@ -3647,7 +3955,7 @@ public class SettingsActivity extends Activity {
         action.setFocusable(true);
         GradientDrawable pill = new GradientDrawable();
         pill.setCornerRadius(dp(22));
-        pill.setColor((Accent.colour() & 0xFFFFFF) | 0x1F000000);
+        pill.setColor((diaryInk & 0xFFFFFF) | 0x1F000000);
         action.setBackground(pill);
         Motion.press(action);
         return action;
@@ -3726,7 +4034,14 @@ public class SettingsActivity extends Activity {
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         name.setPadding(dp(12), 0, 0, 0);
-        bar.addView(name);
+        bar.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (settingsGroup == STATS_PAGE) {
+            View send = Expressive.roundButton(this, SettingsGlyph.make("share", skin.text),
+                    skin.card, (Accent.colour() & 0xFFFFFF) | 0x33000000, skin.text, 48);
+            send.setContentDescription(Local.of("Поделиться статистикой"));
+            send.setOnClickListener(v -> shareStats());
+            bar.addView(send);
+        }
         bar.setContentDescription(settingsGroup == 0 ? "TikTok" : Local.of("Настройки"));
         bar.setOnClickListener(v -> goBack());
         return bar;
@@ -3769,13 +4084,9 @@ public class SettingsActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(20), dp(4), dp(20), dp(4));
         GradientDrawable background = new GradientDrawable();
-        if (FrutigerAero.isEnabled()) {
-            row.setBackground(FrutigerAero.glassDrawable(roles.high, dp(28)));
-        } else {
-            background.setColor(roles.high);
-            background.setCornerRadius(dp(28));
-            row.setBackground(background);
-        }
+        background.setColor(roles.high);
+        background.setCornerRadius(dp(28));
+        row.setBackground(background);
 
         ImageView glass = new ImageView(this);
         glass.setImageDrawable(new Expressive.Magnifier(roles.variant));
@@ -4029,7 +4340,8 @@ public class SettingsActivity extends Activity {
                 Local.of("Здесь находятся версия мода, обновления, журнал и участники."), Local.of("Магазин, установка и настройки плагинов. Плагины запускают дополнительный код; устанавливайте только те, которым доверяете."),
                 Local.of("Название «Входящие», папки в сообщениях, закреплённые друзья, автопродление серий и уведомления мода."),
                 Text.FUN_HELP,
-                Local.of("Бейдж саппортера и реквизиты. Если хотите поддержать проект, откройте бейдж: там написано, что делать.")};
+                Local.of("Бейдж саппортера и реквизиты. Если хотите поддержать проект, откройте бейдж: там написано, что делать."),
+                Local.of("Язык интерфейса мода.")};
         Panel.with(this,skin,Local.of("Подсказки")).text(notes[Math.max(0,Math.min(notes.length-1,settingsGroup))])
                 .quiet(Local.of("Обучение"),() -> Tutorial.show(this)).primary(Local.of("Понятно"),null).show();
     }
@@ -4089,6 +4401,7 @@ public class SettingsActivity extends Activity {
      * 8 the things that are for nothing.
      */
     private int groupOf(String section) {
+        if (section.equals(Text.LANGUAGE)) return 10;
         if (section.equals(Text.FUN_DEP) || section.equals(Text.FUN_SCREAMERS)
                 || section.equals(Text.FUN_CAT)) return 8;
         if (section.equals(Text.PLUGINS)) return 6;
@@ -4103,7 +4416,7 @@ public class SettingsActivity extends Activity {
                 || section.equals(Text.RAIL) || section.equals(Text.COMMENTS)
                 || section.equals(Text.TAGS) || section.equals(Text.FPS)
                 || section.equals(Text.TIKTOK_FEATURES)
-                || section.equals(BURN)) return 3;
+                || section.equals(BURN) || section.equals(SPONSOR)) return 3;
         if (section.equals(MESSAGES) || section.equals(INBOX_CLEAN) || section.equals(GHOST) || section.equals(Text.PINNED_FRIENDS) || section.equals(Text.STREAKS)
                 || section.equals(Text.NOTIFICATIONS)) return 7;
         if (section.equals(Text.THANKS) || section.equals(Text.UPDATE) || section.equals(Text.CHANNEL)
@@ -4139,6 +4452,7 @@ public class SettingsActivity extends Activity {
     }
 
     private static final String BURN = Local.of("Защита экрана");
+    private static final String SPONSOR = Local.of("Реклама в видео");
     private static final String MY_PROFILE = Local.of("Мой профиль");
     private static final String FRAMES = Local.of("Рамка аватарки");
     private static final String SUPPORT_BADGE = Local.of("Бейдж Re:lotus");
@@ -4149,6 +4463,7 @@ public class SettingsActivity extends Activity {
 
     private boolean navigating;
     private void goBack() {
+        if (settingsGroup == STATS_PAGE) { finish(); return; }
         if(navigating)return;
         if (searchQuery.length() > 0) { searchQuery = ""; rebuild(); }
         else if (settingsGroup != 0) {
@@ -4207,7 +4522,10 @@ public class SettingsActivity extends Activity {
 
     /** The accent as text on the page: lighter on dark, darker on light. */
     private int accentInk() {
-        if (Monet.available()) return ProfileM3.rolesFor(skin.page).primary;
+        if (Monet.available()) {
+            return Expressive.readable(ProfileM3.rolesFor(skin.page).primary, skin.page, skin.card,
+                    skin.dark() ? 0xFFFFFFFF : 0xFF000000);
+        }
         int ink = skin.dark() ? Expressive.mix(Accent.colour(), 0xFFFFFFFF, 0.45f)
                 : Expressive.mix(Accent.colour(), 0xFF000000, 0.35f);
         // and never fainter than 4.5 to 1 on the page and on a card, whatever the accent is

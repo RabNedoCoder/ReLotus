@@ -71,24 +71,19 @@ final class Panel {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(10), dp(16), dp(14));
         float[] panelRadii = new float[]{dp(32),dp(32),dp(32),dp(32),dp(28),dp(28),dp(28),dp(28)};
-        if (FrutigerAero.isEnabled()) {
-            card.setBackground(FrutigerAero.glassDrawable(skin.card, panelRadii));
-        } else {
-            GradientDrawable background = new GradientDrawable();
-            background.setColor(skin.card);
-            background.setCornerRadii(panelRadii);
-            background.setStroke(dp(1), (skin.text & 0xFFFFFF) | 0x18000000);
-            card.setBackground(background);
-        }
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(skin.card);
+        background.setCornerRadii(panelRadii);
+        background.setStroke(dp(1), (skin.text & 0xFFFFFF) | 0x18000000);
+        card.setBackground(background);
 
         if (title != null && title.length() > 0) {
             TextView head = new TextView(context);
             head.setText(title);
             head.setTextColor(skin.text);
-            head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-            head.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            M3Type.headlineSmall(head);
             head.setGravity(Gravity.START);
-            head.setPadding(dp(4), dp(4), dp(4), dp(10));
+            head.setPadding(dp(8), dp(4), dp(8), dp(12));
             card.addView(head);
             this.head = head;
         }
@@ -106,8 +101,8 @@ final class Panel {
         compact = true;
         card.setPadding(dp(14), dp(8), dp(14), dp(10));
         if (head != null) {
-            head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            head.setPadding(dp(4), dp(2), dp(4), dp(6));
+            M3Type.titleLarge(head);
+            head.setPadding(dp(8), dp(2), dp(8), dp(8));
         }
         return this;
     }
@@ -116,10 +111,9 @@ final class Panel {
     Panel text(String words) {
         TextView body = new TextView(context);
         body.setText(words);
-        body.setTextColor(skin.text);
-        body.setAlpha(0.84f);
-        body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        body.setLineSpacing(0, 1.12f);
+        body.setTextColor(skin.muted());
+        M3Type.bodyMedium(body);
+        body.setPadding(dp(8), 0, dp(8), 0);
         body.setGravity(Gravity.START);
         LinearLayout.LayoutParams where = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -145,12 +139,12 @@ final class Panel {
     /** A quiet second line under the title. */
     Panel subtitle(String words) {
         if (head == null || words == null || words.length() == 0) return this;
-        head.setPadding(dp(4), dp(4), dp(4), dp(2));
+        head.setPadding(head.getPaddingLeft(), dp(4), head.getPaddingRight(), dp(2));
         TextView line = new TextView(context);
         line.setText(words);
         line.setTextColor(skin.muted());
-        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        line.setPadding(dp(4), 0, dp(4), dp(10));
+        M3Type.bodyMedium(line);
+        line.setPadding(dp(8), 0, dp(8), dp(12));
         card.addView(line, card.indexOfChild(head) + 1);
         return this;
     }
@@ -162,13 +156,12 @@ final class Panel {
             TextView label = new TextView(context);
             label.setText(heading);
             label.setTextColor(Accent.colour());
-            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            M3Type.titleSmall(label);
             // room for the whole line: a tight height let the next row cover half of it
             label.setIncludeFontPadding(true);
             label.setGravity(Gravity.BOTTOM);
             label.setMinHeight(dp(compact ? 28 : 34));
-            label.setPadding(dp(8), dp(compact ? 8 : 12), dp(8), dp(6));
+            label.setPadding(dp(16), dp(compact ? 8 : 12), dp(8), dp(6));
             card.addView(label, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -244,8 +237,8 @@ final class Panel {
         TextView name = new TextView(context);
         name.setText(title);
         name.setTextColor(chosen ? Accent.colour() : skin.text);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        M3Type.line(name, 16, 0.5f);
+        name.setTypeface(Typeface.create(chosen ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
         row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.setClickable(true);
         row.setFocusable(true);
@@ -296,7 +289,8 @@ final class Panel {
         name.setText(title);
         name.setTextColor(ink);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? (hero ? 17 : 15) : (hero ? 20 : 16));
-        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (!compact && !hero) M3Type.line(name, 16, 0.5f);
+        name.setTypeface(Typeface.create(!hero ? "sans-serif" : "sans-serif-medium", Typeface.NORMAL));
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         words.addView(name, new LinearLayout.LayoutParams(
@@ -307,6 +301,10 @@ final class Panel {
             small.setTextColor(ink);
             small.setAlpha(hero ? 0.82f : 0.62f);
             small.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            if (!compact) {
+                M3Type.line(small, 14, 0.2f);
+                if (!hero && !danger) { small.setTextColor(skin.muted()); small.setAlpha(1f); }
+            }
             small.setSingleLine(true);
             small.setEllipsize(android.text.TextUtils.TruncateAt.END);
             words.addView(small, new LinearLayout.LayoutParams(
@@ -353,6 +351,7 @@ final class Panel {
         field.setHintTextColor(skin.muted());
         field.setTextColor(skin.text);
         field.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        M3Type.line(field, 16, 0.5f);
         field.setSingleLine(true);
         field.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -388,8 +387,8 @@ final class Panel {
         TextView b = new TextView(context);
         b.setText(label);
         b.setGravity(Gravity.CENTER);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        b.setPadding(dp(12), dp(compact ? 8 : 10), dp(12), dp(compact ? 8 : 10));
+        M3Type.line(b, 14, 0.1f);
+        b.setPadding(dp(16), 0, dp(16), 0);
         if (main) {
             int accent = Accent.colour();
             b.setTextColor(onAccent(accent));

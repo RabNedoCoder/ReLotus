@@ -57,6 +57,7 @@ public final class TikTokSettingsM3 {
     private static final int ICON_TAG = 0x4D617312;
     private static final int SWITCH_TAG = 0x4D617313;
     private static final int SHEET_TAG = 0x4D617314;
+    private static final int SURFACE_TAG = 0x4D617315;
 
     // Pastel circle fills + deep saturated dark icon inks
     private static final int[][] PASTEL_PAIRS = {
@@ -257,7 +258,7 @@ public final class TikTokSettingsM3 {
             if (decor == null) return;
             Runnable run = () -> {
                 try {
-                    if (!isEnabled()) return;
+                    if (!shouldStyleSheets()) return;
                     ProfileM3.Roles r = ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF);
                     styleOpenSheets(decor, r);
                 } catch (Throwable ignored) {
@@ -271,11 +272,21 @@ public final class TikTokSettingsM3 {
 
     private static void applySettingsWindow(Activity activity, ProfileM3.Roles r) {
         try {
-            if (activity.getWindow() != null && !FrutigerAero.isEnabled()) {
+            if (activity.getWindow() != null) {
                 activity.getWindow().setStatusBarColor(r.ground);
                 activity.getWindow().setNavigationBarColor(r.ground);
                 View decor = activity.getWindow().getDecorView();
                 if (decor != null) {
+                    int vis = decor.getSystemUiVisibility();
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        if (!r.dark) vis |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                        else vis &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    }
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        if (!r.dark) vis |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        else vis &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                    decor.setSystemUiVisibility(vis);
                     Drawable dbg = decor.getBackground();
                     if (!(dbg instanceof ColorDrawable) || ((ColorDrawable) dbg).getColor() != r.ground) {
                         activity.getWindow().setBackgroundDrawable(new ColorDrawable(r.ground));
@@ -378,7 +389,7 @@ public final class TikTokSettingsM3 {
 
     /** Recolors translucent neutral-gray Clear Display bottom pills (✕ and ⏸ | 1×) in Monet tones. */
     private static void styleClearDisplayPills(ViewGroup root, ProfileM3.Roles r) {
-        if (root == null || FrutigerAero.isEnabled()) return;
+        if (root == null) return;
         float unit = root.getResources().getDisplayMetrics().density;
         int screenH = root.getResources().getDisplayMetrics().heightPixels;
         int minY = Math.round(screenH * 0.76f);
@@ -475,9 +486,7 @@ public final class TikTokSettingsM3 {
         }
         if (looksLikeDrawer) {
             float unit = root.getResources().getDisplayMetrics().density;
-            if (!FrutigerAero.isEnabled()) {
-                root.setBackgroundColor(r.ground);
-            }
+            root.setBackgroundColor(r.ground);
             clearDrawerTopStrip(root, r, unit);
             styleListHierarchy(root, r, 0, true);
             return;
@@ -508,9 +517,7 @@ public final class TikTokSettingsM3 {
             int w = vg.getWidth(), h = vg.getHeight();
             if (w >= screenW * 0.62f && w <= screenW * 0.96f && h >= screenH * 0.65f) {
                 outermost = vg;
-                if (!FrutigerAero.isEnabled()) {
-                    vg.setBackgroundColor(r.ground);
-                }
+                vg.setBackgroundColor(r.ground);
             }
             up = vg.getParent();
         }
@@ -567,7 +574,7 @@ public final class TikTokSettingsM3 {
             if (h > 0 && h <= maxStripH && w >= minW && loc[1] <= 20) {
                 if (firstLabelText(c, 0).isEmpty()) {
                     c.setBackgroundTintList(null);
-                    c.setBackgroundColor(FrutigerAero.isEnabled() ? Color.TRANSPARENT : r.ground);
+                    c.setBackgroundColor(r.ground);
                     if (Build.VERSION.SDK_INT >= 23 && c.getForeground() != null) {
                         c.setForeground(null);
                     }
@@ -689,7 +696,7 @@ public final class TikTokSettingsM3 {
                     private long lastRun;
                     @Override
                     public void onGlobalLayout() {
-                        if (!isEnabled()) return;
+                        if (!shouldStyleSheets()) return;
                         long now = SystemClock.uptimeMillis();
                         if (now - lastRun < 90L) return;
                         lastRun = now;
@@ -700,7 +707,7 @@ public final class TikTokSettingsM3 {
                     private long lastDraw;
                     @Override
                     public boolean onPreDraw() {
-                        if (!isEnabled()) return true;
+                        if (!shouldStyleSheets()) return true;
                         long now = SystemClock.uptimeMillis();
                         if (now - lastDraw < 180L) return true;
                         lastDraw = now;
@@ -759,7 +766,7 @@ public final class TikTokSettingsM3 {
                     private long lastSheetRun;
                     @Override
                     public void onGlobalLayout() {
-                        if (!isEnabled()) return;
+                        if (!shouldStyleSheets()) return;
                         long now = SystemClock.uptimeMillis();
                         if (now - lastSheetRun < 120L) return;
                         lastSheetRun = now;
@@ -837,18 +844,16 @@ public final class TikTokSettingsM3 {
         sheetBody.getLocationOnScreen(bodyLoc);
         sheetTop = bodyLoc[1];
 
-        if (!FrutigerAero.isEnabled()) {
-            int sig = r.ground ^ (r.container * 31) ^ (r.high * 131) ^ (isTopDropdown ? 99 : 0);
-            if (!Integer.valueOf(sig).equals(sheetBody.getTag(SHEET_TAG))) {
-                sheetBody.setTag(SHEET_TAG, sig);
-                GradientDrawable bg = new GradientDrawable();
-                bg.setColor(isTopDropdown ? r.container : r.ground);
-                float cr = (isTopDropdown ? 20f : 28f) * unit;
-                bg.setCornerRadii(isTopDropdown
-                        ? new float[] {0f, 0f, 0f, 0f, cr, cr, cr, cr}
-                        : new float[] {cr, cr, cr, cr, 0f, 0f, 0f, 0f});
-                sheetBody.setBackground(bg);
-            }
+        int sig = r.ground ^ (r.container * 31) ^ (r.high * 131) ^ (isTopDropdown ? 99 : 0);
+        if (!Integer.valueOf(sig).equals(sheetBody.getTag(SHEET_TAG))) {
+            sheetBody.setTag(SHEET_TAG, sig);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(isTopDropdown ? r.container : r.ground);
+            float cr = (isTopDropdown ? 20f : 28f) * unit;
+            bg.setCornerRadii(isTopDropdown
+                    ? new float[] {0f, 0f, 0f, 0f, cr, cr, cr, cr}
+                    : new float[] {cr, cr, cr, cr, 0f, 0f, 0f, 0f});
+            sheetBody.setBackground(bg);
         }
 
         // Find Y coordinate of "Поделиться" / "Share" row so we know which row is the top action icons row
@@ -872,7 +877,7 @@ public final class TikTokSettingsM3 {
      * while 100% covering TikTok's #2C2C2C background and keeping native click handling intact.
      */
     private static void replaceGraySheetRows(ViewGroup sheetBody, ProfileM3.Roles r, float unit, int shareRowY) {
-        if (sheetBody == null || FrutigerAero.isEnabled() || Build.VERSION.SDK_INT < 23) return;
+        if (sheetBody == null || Build.VERSION.SDK_INT < 23) return;
         try {
             int screenW = sheetBody.getResources().getDisplayMetrics().widthPixels;
             List<ViewGroup> rows = new ArrayList<>();
@@ -1269,11 +1274,11 @@ public final class TikTokSettingsM3 {
         int w = g.getWidth(), h = g.getHeight();
 
         // 1) Fix monochrome circular action buttons (e.g. bottom row of Share sheet: Report, Not Interested, etc.)
-        // NEVER touch friend avatars (SmartAvatarImageView/DraweeView or ImageView >= 34dp)!
+        // NEVER touch friend avatars (SmartAvatarImageView/DraweeView or labeled share targets)!
         if (w >= Math.round(40f * unit) && w <= Math.round(64f * unit)
-                && Math.abs(w - h) <= Math.round(8f * unit)) {
+                && Math.abs(w - h) <= Math.round(8f * unit) && !hasTextView(g, 0)) {
             ImageView glyph = findOnlyImage(g, 0);
-            if (glyph != null && isSmallMonochromeIcon(glyph, unit)) {
+            if (glyph != null && isCircularActionGlyph(glyph, unit)) {
                 GradientDrawable circle = new GradientDrawable();
                 circle.setShape(GradientDrawable.OVAL);
                 circle.setColor(r.high);
@@ -1286,8 +1291,7 @@ public final class TikTokSettingsM3 {
         // 2) Replace ALL clashing dark-gray / neutral card blocks & rows inside the sheet with unified Monet surfaceContainer
         int screenW = g.getResources().getDisplayMetrics().widthPixels;
         int screenH = g.getResources().getDisplayMetrics().heightPixels;
-        if (depth >= 1 && w >= screenW * 0.65f && h >= Math.round(32f * unit) && h < screenH * 0.72f
-                && !FrutigerAero.isEnabled()) {
+        if (depth >= 1 && w >= screenW * 0.65f && h >= Math.round(32f * unit) && h < screenH * 0.72f) {
             boolean ancestorIsCard = hasCardAncestor(g);
             if (recolorCardViewIfNeeded(g, ancestorIsCard ? Color.TRANSPARENT : r.container)) {
                 if (!ancestorIsCard) g.setTag(SHEET_TAG, Boolean.TRUE);
@@ -1364,7 +1368,7 @@ public final class TikTokSettingsM3 {
             }
             if (c instanceof ViewGroup) {
                 styleSheetTree((ViewGroup) c, r, unit, sheetTop, shareRowY, depth + 1);
-            } else if (!FrutigerAero.isEnabled() && c.getWidth() >= screenW * 0.65f && c.getHeight() >= Math.round(32f * unit)) {
+            } else if (c.getWidth() >= screenW * 0.65f && c.getHeight() >= Math.round(32f * unit)) {
                 Drawable cbg = c.getBackground();
                 if (cbg instanceof ColorDrawable) {
                     int col = ((ColorDrawable) cbg).getColor();
@@ -1390,6 +1394,34 @@ public final class TikTokSettingsM3 {
         return cw >= minPx && cw <= maxPx && ch >= minPx && ch <= maxPx;
     }
 
+    private static boolean hasTextView(View v, int depth) {
+        if (v == null || depth > 3) return false;
+        if (v instanceof TextView && v.getVisibility() == View.VISIBLE) return true;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (hasTextView(g.getChildAt(i), depth + 1)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isCircularActionGlyph(ImageView iv, float unit) {
+        if (iv == null) return false;
+        String cn = iv.getClass().getName().toLowerCase(Locale.ROOT);
+        if (cn.contains("avatar") || cn.contains("drawee") || cn.contains("smartimage")
+                || cn.contains("fresco") || cn.contains("lottie") || cn.contains("photo")) {
+            return false;
+        }
+        int cw = iv.getWidth(), ch = iv.getHeight();
+        int minPx = Math.round(14f * unit);
+        int maxPx = Math.round(56f * unit);
+        if (cw < minPx || cw > maxPx || ch < minPx || ch > maxPx) return false;
+        if (cw <= Math.round(32f * unit) && ch <= Math.round(32f * unit)) return true;
+        // Larger padded TuxIconView / monochrome icon inside a 40..64dp circular action button
+        return cn.contains("tuxicon");
+    }
+
     private static void tintGlyph(ImageView iv, int color) {
         try {
             iv.getClass().getMethod("setTintColor", int.class).invoke(iv, color);
@@ -1397,6 +1429,13 @@ public final class TikTokSettingsM3 {
         }
         iv.setImageTintList(android.content.res.ColorStateList.valueOf(color));
         iv.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+        Drawable d = iv.getDrawable();
+        if (d != null) {
+            try {
+                d.mutate().setColorFilter(color, PorterDuff.Mode.SRC_IN);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static ImageView findOnlyImage(View v, int depth) {
@@ -1432,7 +1471,7 @@ public final class TikTokSettingsM3 {
         if (group.getTag(SettingsRow.TAG) != null) return;
         float unit = group.getResources().getDisplayMetrics().density;
 
-        if (depth <= 18 && !FrutigerAero.isEnabled() && group.getTag(ROW_TAG) == null) {
+        if (depth <= 18 && group.getTag(ROW_TAG) == null) {
             int screenW = group.getResources().getDisplayMetrics().widthPixels;
             int screenH = group.getResources().getDisplayMetrics().heightPixels;
             boolean isRootOrFullSurface = depth <= 3
@@ -1442,18 +1481,26 @@ public final class TikTokSettingsM3 {
                 Drawable bg = group.getBackground();
                 if (bg instanceof ColorDrawable) {
                     int c = ((ColorDrawable) bg).getColor();
-                    if (Color.alpha(c) > 200 && isNeutralSurface(c) && (NavBar.bright(c) < 0.5f) == r.dark) {
+                    boolean ownedSurface = group.getTag(SURFACE_TAG) instanceof Integer;
+                    if (ownedSurface) {
+                        if (c != r.ground) {
+                            group.setBackgroundColor(r.ground);
+                            group.setTag(SURFACE_TAG, r.ground);
+                        }
+                    } else if (Color.alpha(c) > 200 && isNeutralSurface(c) && (NavBar.bright(c) < 0.5f) == r.dark) {
                         group.setBackgroundColor(r.ground);
+                        group.setTag(SURFACE_TAG, r.ground);
                     }
                 }
             }
         }
 
+        int headerInk = NavBar.readable(r.primary, r.ground, r.ink, 4.5f);
         if (isSectionHeaderItem(group, unit)) {
-            tintHeaderTexts(group, r.primary, 0);
+            tintHeaderTexts(group, headerInk, 0);
         }
         int[] styledKinds = styleListContainerIfApplicable(group, r, unit, false);
-        if (styledKinds == null && depth >= 2 && !FrutigerAero.isEnabled() && group.getTag(ROW_TAG) == null
+        if (styledKinds == null && depth >= 2 && group.getTag(ROW_TAG) == null
                 && !isInsideNavBar(group, unit) && !hasModularRowsInside(group, 0)) {
             int screenW = group.getResources().getDisplayMetrics().widthPixels;
             int screenH = group.getResources().getDisplayMetrics().heightPixels;
@@ -1461,14 +1508,19 @@ public final class TikTokSettingsM3 {
             if (gw >= screenW * 0.78f && gw < screenW * 0.99f && gh >= Math.round(56f * unit) && gh < screenH * 0.78f) {
                 recolorCardViewIfNeeded(group, r.container);
                 Drawable gbg = group.getBackground();
-                if (gbg != null && !(gbg instanceof SheetCardDrawable) && !(gbg instanceof ModularRowDrawable)
+                int cardSig = r.container ^ 0x33A1;
+                if (gbg instanceof SheetCardDrawable) {
+                    if (((SheetCardDrawable) gbg).sig != cardSig) {
+                        group.setBackgroundTintList(null);
+                        group.setBackground(new SheetCardDrawable(r.container, 22f * unit, cardSig));
+                    }
+                } else if (gbg != null && !(gbg instanceof ModularRowDrawable)
                         && !(gbg instanceof RippleDrawable)) {
                     boolean isTransparent = gbg instanceof ColorDrawable
                             && Color.alpha(((ColorDrawable) gbg).getColor()) == 0;
                     boolean isNeutralColor = !(gbg instanceof ColorDrawable)
                             || isNeutralSurface(((ColorDrawable) gbg).getColor());
                     if (!isTransparent && isNeutralColor) {
-                        int cardSig = r.container ^ 0x33A1;
                         group.setBackgroundTintList(null);
                         group.setBackground(new SheetCardDrawable(r.container, 22f * unit, cardSig));
                     }
@@ -1476,7 +1528,7 @@ public final class TikTokSettingsM3 {
             }
         }
 
-        if (styledKinds == null && depth >= 2 && !FrutigerAero.isEnabled() && !isInsideNavBar(group, unit)) {
+        if (styledKinds == null && depth >= 2 && !isInsideNavBar(group, unit)) {
             styleFilterChipStripIfApplicable(group, r, unit);
         }
 
@@ -1490,7 +1542,7 @@ public final class TikTokSettingsM3 {
                 styleSwitch(child, r, unit);
             } else if (child instanceof TextView && group.getTag(ROW_TAG) == null
                     && isStandaloneSectionHeader((TextView) child, unit)) {
-                ((TextView) child).setTextColor(r.primary);
+                ((TextView) child).setTextColor(headerInk);
             } else if (child instanceof ViewGroup) {
                 styleSettingsTree((ViewGroup) child, r, depth + 1);
             }
@@ -1641,7 +1693,7 @@ public final class TikTokSettingsM3 {
         }
 
         // Clear flat rounded card background on the section container (and wrapper parents) so modular rows don't sit inside a second card frame
-        if (!inDrawer && !FrutigerAero.isEnabled()) {
+        if (!inDrawer) {
             recolorCardViewIfNeeded(group, Color.TRANSPARENT);
             Drawable gbg = group.getBackground();
             if (gbg != null && !(gbg instanceof ModularRowDrawable) && !(gbg instanceof RippleDrawable)) {
@@ -1988,7 +2040,7 @@ public final class TikTokSettingsM3 {
         int hInset = Math.round(10f * unit);
         int vInset = Math.round(1.5f * unit);
 
-        int sig = (r.container ^ (r.ink * 7) ^ (first ? 1 : 0) ^ (last ? 2 : 0) ^ (FrutigerAero.isEnabled() ? 4 : 0));
+        int sig = (r.container ^ (r.ink * 7) ^ (first ? 1 : 0) ^ (last ? 2 : 0));
         Object prevTag = row.getTag(ROW_TAG);
         boolean needsBg = !(prevTag instanceof Integer) || ((Integer) prevTag) != sig
                 || !(row.getBackground() instanceof ClippedModularRipple);
@@ -2023,7 +2075,22 @@ public final class TikTokSettingsM3 {
                 centerChildVertically(leading);
             }
             centerRowLabels(rowGroup, leading);
+            refreshRowTextContrast(rowGroup, r);
             clearThinDividersInside(rowGroup, unit, 0);
+        }
+    }
+
+    private static void refreshRowTextContrast(ViewGroup rowGroup, ProfileM3.Roles r) {
+        List<TextView> labels = new ArrayList<>();
+        collectVisibleTextViews(rowGroup, labels, 0);
+        if (labels.isEmpty()) return;
+        int subtitleInk = NavBar.readable(r.variant, r.container, r.ink, 4.5f);
+        for (int i = 0; i < labels.size(); i++) {
+            TextView tv = labels.get(i);
+            int cur = tv.getCurrentTextColor();
+            if (!isNeutralSurface(cur)) continue;
+            int target = (i == 0) ? r.ink : subtitleInk;
+            if (cur != target) tv.setTextColor(target);
         }
     }
 
@@ -2304,7 +2371,7 @@ public final class TikTokSettingsM3 {
         int[] pair = badgeColors(r, index);
         int fill = pair[0];
         int ink = pair[1];
-        int sig = fill ^ (ink << 1) ^ (colorfulIcons() ? 1 : 0) ^ (FrutigerAero.isEnabled() ? 2 : 0);
+        int sig = fill ^ (ink << 1) ^ (colorfulIcons() ? 1 : 0);
         Object prev = icon.getTag(ICON_TAG);
         if (prev instanceof Integer && ((Integer) prev) == sig) return;
         icon.setTag(ICON_TAG, sig);
@@ -2329,7 +2396,7 @@ public final class TikTokSettingsM3 {
 
     private static void styleSwitch(View sw, ProfileM3.Roles r, float unit) {
         if (Build.VERSION.SDK_INT < 23 || !(sw instanceof Checkable)) return;
-        int sig = r.primary ^ r.onPrimary ^ r.surfaceHighest ^ r.outline ^ r.container ^ (FrutigerAero.isEnabled() ? 7 : 0);
+        int sig = r.primary ^ r.onPrimary ^ r.surfaceHighest ^ r.outline ^ r.container;
         Object prev = sw.getTag(SWITCH_TAG);
         if (prev instanceof Integer && ((Integer) prev) == sig && sw.getForeground() instanceof M3SwitchOverlayDrawable) {
             sw.invalidate();
@@ -2358,10 +2425,9 @@ public final class TikTokSettingsM3 {
         private final Path path = new Path();
         private final RectF box = new RectF();
         private final float[] radii;
-        private final int hInset, vInset, colour;
+        private final int hInset, vInset;
 
         ModularRowDrawable(int colour, float topR, float botR, int hInset, int vInset) {
-            this.colour = colour;
             this.hInset = hInset;
             this.vInset = vInset;
             this.radii = new float[] {topR, topR, topR, topR, botR, botR, botR, botR};
@@ -2384,9 +2450,6 @@ public final class TikTokSettingsM3 {
             Path p = currentPath(b);
             if (box.width() <= 0 || box.height() <= 0) return;
             canvas.drawPath(p, paint);
-            if (FrutigerAero.isEnabled()) {
-                FrutigerAero.drawTileGlassOverlay(canvas, p, box, colour);
-            }
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
@@ -2416,11 +2479,10 @@ public final class TikTokSettingsM3 {
     private static final class IconBadgeDrawable extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
-        private final int fill, shapeKind;
+        private final int shapeKind;
         private final boolean circle;
 
         IconBadgeDrawable(int fill, int index, boolean circle) {
-            this.fill = fill;
             this.shapeKind = Math.abs(index) % Expressive.KINDS;
             this.circle = circle;
             paint.setColor(fill);
@@ -2433,9 +2495,7 @@ public final class TikTokSettingsM3 {
             float cx = b.exactCenterX();
             float cy = b.exactCenterY();
             float radius = Math.min(b.width(), b.height()) / 2f;
-            if (FrutigerAero.isEnabled()) {
-                FrutigerAero.drawGlassOrb(canvas, cx, cy, radius * 0.94f, fill, 1f);
-            } else if (circle) {
+            if (circle) {
                 canvas.drawCircle(cx, cy, radius, paint);
             } else {
                 Expressive.shape(path, shapeKind, cx, cy, radius, 1f, 0f);
@@ -2455,8 +2515,6 @@ public final class TikTokSettingsM3 {
     private static final class M3SwitchOverlayDrawable extends Drawable {
         private final WeakReference<Checkable> host;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path aeroPath = new Path();
-        private final RectF aeroBox = new RectF();
         private final int backdrop, trackOn, thumbOn, trackOff, outlineOff;
         private final float unit;
 
@@ -2501,19 +2559,6 @@ public final class TikTokSettingsM3 {
             float bottom = top + swH;
             float cy = (top + bottom) / 2f;
             float r = swH / 2f;
-
-            if (FrutigerAero.isEnabled()) {
-                aeroBox.set(left + unit, top + unit, right - unit, bottom - unit);
-                float ar = aeroBox.height() / 2f;
-                aeroPath.rewind();
-                aeroPath.addRoundRect(aeroBox, ar, ar, Path.Direction.CW);
-                int trackCol = on ? FrutigerAero.SKY_ACCENT : 0xFF0A243A;
-                FrutigerAero.drawGlassPanel(canvas, aeroPath, aeroBox, trackCol, Accent.colour(), !on, 0.95f);
-                float thumbR = (on ? 12f : 9.5f) * unit;
-                float cx = on ? (right - 15f * unit) : (left + 15f * unit);
-                FrutigerAero.drawGlassOrb(canvas, cx, cy, thumbR, on ? FrutigerAero.AQUA_GLOW : 0xFFB8DCED, 1f);
-                return;
-            }
 
             paint.setStyle(Paint.Style.FILL);
             paint.setColor((on ? trackOn : trackOff) | 0xFF000000);
@@ -2622,7 +2667,7 @@ public final class TikTokSettingsM3 {
         try {
             initComposeHooks();
             if (composePaddingM == null) return baseMod;
-            return composePaddingM.invoke(null, baseMod, 0f, 2f, 0f, 2f, 5);
+            return composePaddingM.invoke(null, baseMod, 0f, 1.5f, 0f, 1.5f, 5);
         } catch (Throwable ignored) {
             return baseMod;
         }
@@ -2715,7 +2760,8 @@ public final class TikTokSettingsM3 {
     public static long composeHeaderColor(long orig) {
         if (!isEnabled()) return orig;
         try {
-            return toComposeColor(currentRoles().primary);
+            ProfileM3.Roles r = currentRoles();
+            return toComposeColor(NavBar.readable(r.primary, r.ground, r.ink, 4.5f));
         } catch (Throwable ignored) {
             return orig;
         }

@@ -67,10 +67,15 @@ public final class Corners {
         public void getOutline(View view, Outline outline) {
             int wide = view.getWidth();
             int tall = view.getHeight();
+            if (wide <= 0 || tall <= 0) {
+                outline.setEmpty();
+                return;
+            }
             float radius = 0f;
             try {
                 if (isEnabled() && holdsCover(view)) {
-                    radius = RADIUS * view.getResources().getDisplayMetrics().density;
+                    radius = Math.min(RADIUS * view.getResources().getDisplayMetrics().density,
+                            Math.min(wide, tall) / 2f);
                 }
             } catch (Throwable ignored) {
             }
@@ -93,15 +98,23 @@ public final class Corners {
             // one constructor may hand over to another, and both end here
             if (cell == null || cell.getOutlineProvider() == ROUND) return;
             cell.setOutlineProvider(ROUND);
-            cell.setClipToOutline(true);
+            cell.setClipToOutline(isEnabled() && holdsCover(cell));
             // what it holds is added after it is built, and the outline is
             // asked for again whenever its size changes -- but not when a
             // child arrives, so the first layout is where it is settled
             cell.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                private boolean settled;
                 @Override
                 public void onLayoutChange(View view, int l, int t, int r, int b,
                                            int ol, int ot, int or, int ob) {
-                    view.invalidateOutline();
+                    boolean clip = isEnabled() && holdsCover(view);
+                    boolean clipChanged = view.getClipToOutline() != clip;
+                    if (clipChanged) view.setClipToOutline(clip);
+                    boolean boundsChanged = (r - l) != (or - ol) || (b - t) != (ob - ot);
+                    if (!settled || clipChanged || boundsChanged) {
+                        settled = true;
+                        view.invalidateOutline();
+                    }
                 }
             });
         } catch (Throwable error) {

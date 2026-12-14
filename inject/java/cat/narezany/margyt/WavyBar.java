@@ -78,7 +78,9 @@ final class WavyBar extends View {
         try {
             if (read == null || !read.getDeclaringClass().isInstance(host)) read = host.getClass().getMethod("getMProgress");
             Object value = read.invoke(host);
-            return value instanceof Number ? Math.max(0f, Math.min(1f, ((Number) value).floatValue() / 100f)) : -1f;
+            if (!(value instanceof Number)) return -1f;
+            float f = ((Number) value).floatValue() / 100f;
+            return (Float.isNaN(f) || Float.isInfinite(f)) ? -1f : Math.max(0f, Math.min(1f, f));
         } catch (Throwable error) {
             return -1f;
         }
@@ -93,6 +95,7 @@ final class WavyBar extends View {
             if (read == null || !read.getDeclaringClass().isInstance(host)) read = host.getClass().getMethod("getMProgress");
             Object value = read.invoke(host);
             float percent = value instanceof Number ? ((Number) value).floatValue() : 0f;
+            if (Float.isNaN(percent) || Float.isInfinite(percent)) return 0f;
             return Math.max(0f, Math.min(1f, percent / 100f));
         } catch (Throwable error) {
             return 0f;
@@ -174,6 +177,18 @@ final class WavyBar extends View {
      * and TikTok's tag bar with it, would then grow to fill the screen.
      */
     @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        scrub = 0f;
+        finger = 0f;
+        smoothShown = -1f;
+        lastShown = -1f;
+        lastMovedAt = 0L;
+        lastDrawAt = 0L;
+        startSeq = -1;
+    }
+
+    @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int width = View.MeasureSpec.getMode(widthSpec) == View.MeasureSpec.EXACTLY ? View.MeasureSpec.getSize(widthSpec) : 0;
         int height = View.MeasureSpec.getMode(heightSpec) == View.MeasureSpec.EXACTLY ? View.MeasureSpec.getSize(heightSpec) : 0;
@@ -205,7 +220,8 @@ final class WavyBar extends View {
         if (overSeekBar() && !scrubOnly) {
 
             if (bar.getVisibility() != View.VISIBLE || bar.getWidth() == 0 || lineWaveShown()) {
-                postInvalidateOnAnimation();
+                lastDrawAt = 0L;
+                postInvalidateDelayed(100L);
                 return;
             }
         }
@@ -231,7 +247,12 @@ final class WavyBar extends View {
 
         float left = dp(6);
         float right = getWidth() - dp(6);
+        if (right <= left) {
+            postInvalidateDelayed(100L);
+            return;
+        }
         float shown = progress();
+        if (Float.isNaN(shown) || Float.isInfinite(shown)) shown = 0f;
         View seek = host();
         float dragged = scrubOnly && seek != null ? hostProgress(seek) : -1f;
         boolean scrubbing = scrubOnly && dragged >= 0f && MD3Progress.fingerDown && followsFinger()
@@ -246,7 +267,11 @@ final class WavyBar extends View {
         if (scrub < 0.01f) scrub = 0f;
         if (!scrubbing && scrub == 0f) finger = shown;
         if (scrubOnly && !scrubbing && scrub == 0f) {
-            postInvalidateOnAnimation();
+            lastDrawAt = 0L;
+            smoothShown = -1f;
+            lastShown = -1f;
+            if (MD3Progress.fingerDown) postInvalidateOnAnimation();
+            else postInvalidateDelayed(60L);
             return;
         }
 
@@ -290,9 +315,11 @@ final class WavyBar extends View {
         rest.setStrokeWidth(line);
         float x = left + (right - left) * smoothShown;
 
+        float end = x - (dp(4) + dp(2)) * scrub;
         float handle = dp(4) * scrub;
         float gap = dp(6) + handle + dp(2) * scrub;
-        if (right - (x + gap) > 0) canvas.drawLine(x + gap, mid, right, mid, rest);
+        float trackStart = (end > left || scrub > 0f) ? (x + gap) : left;
+        if (right - trackStart > 0) canvas.drawLine(trackStart, mid, right, mid, rest);
 
         if (scrub > 0f) {
             float half = dp(12) * scrub;
@@ -303,7 +330,6 @@ final class WavyBar extends View {
             thumb.setColor(keep);
         }
 
-        float end = x - (dp(4) + dp(2)) * scrub;
         if (end > left) {
             float length = dp(28f);
             wavePhase = (wavePhase + dt * (length / 1.55f) * waveAmp) % length;
@@ -311,7 +337,7 @@ final class WavyBar extends View {
             if (amplitude <= 0.08f) {
                 canvas.drawLine(left, mid, end, mid, played);
             } else {
-                float step = dp(1.0f);
+                float step = Math.max(1f, dp(1.0f));
                 float omega = (float) (2.0 * Math.PI / length);
                 wave.reset();
                 float y0 = mid + (float) Math.sin(wavePhase * omega) * amplitude;

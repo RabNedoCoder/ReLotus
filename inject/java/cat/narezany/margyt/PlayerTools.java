@@ -4,21 +4,36 @@ import android.content.Context;import java.lang.ref.WeakReference;
 public final class PlayerTools {
  static final String SPEED="player_default_speed",STEP="player_seek_step",REVERSE="player_reverse_rate";
  private static WeakReference<Object> current=new WeakReference<Object>(null);
- private static String aid="";private static Runnable rewind;private static final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+ private static String aid="";private static WeakReference<Object> post=new WeakReference<Object>(null);private static Runnable rewind;private static final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
  static float speed(){try{float v=AccountAppearance.prefs(Margy.context()).getFloat(SPEED,2f);return validSpeed(v)?v:2f;}catch(Throwable ignored){return 2f;}}
  static boolean validSpeed(float v){return !Float.isNaN(v)&&!Float.isInfinite(v)&&v>=.5f&&v<=3f;}
  static int step(){try{return Math.max(1,Math.min(60,AccountAppearance.prefs(Margy.context()).getInt(STEP,10)));}catch(Throwable ignored){return 10;}}
  static float reverse(){try{float v=AccountAppearance.prefs(Margy.context()).getFloat(REVERSE,1f);return validSpeed(v)?v:1f;}catch(Throwable ignored){return 1f;}}
  public static void resumed(Object controller,String eventAid){
   try{
-   Object post=NativeRead.get(controller,"LLJJJIL");String next=NativeRead.aid(post);if(next.length()==0 || eventAid==null || !next.equals(eventAid))return;
+   Object playing=NativeRead.get(controller,"LLJJJIL");String next=NativeRead.aid(playing);if(next.length()==0 || eventAid==null || !next.equals(eventAid))return;
+   post=new WeakReference<Object>(playing);
    Object manager=NativeRead.get(controller,"getPlayerManager");if(manager==null)return;
    current=new WeakReference<Object>(manager);
-   if(next.equals(aid))return;
+   if(next.equals(aid)){SponsorBlock.playing(next);return;}
    aid=next;cancelSmooth();
+   VideoStats.report(playing);
+   SponsorBlock.playing(next);
   }catch(Throwable error){Diary.note("default speed: "+error);}
  }
- static void accountChanged(){aid="";current=new WeakReference<Object>(null);cancelSmooth();}
+ static void accountChanged(){aid="";current=new WeakReference<Object>(null);post=new WeakReference<Object>(null);cancelSmooth();}
+ public static void heard(Object controller,String eventAid){
+  if(eventAid==null||eventAid.length()==0)return;
+  if(android.os.Looper.myLooper()!=android.os.Looper.getMainLooper()){handler.post(()->heard(controller,eventAid));return;}
+  if(eventAid.equals(aid)&&current.get()!=null){SponsorBlock.playing(eventAid);return;}
+  resumed(controller,eventAid);
+ }
+ static Object manager(){return current.get();}
+ static String aid(){return aid;}
+ static Object post(){return post.get();}
+ static long position(Object manager){return NativeRead.number(NativeRead.get(manager,"getCurrentPosition"));}
+ static long duration(Object manager){return NativeRead.number(NativeRead.get(manager,"getDuration"));}
+ static void seekTo(Object manager,long position,long duration){if(manager!=null&&duration>0)seekAt(manager,Math.max(0,Math.min(duration-1,position)),duration);}
  static void setSpeed(float value){
   if(!validSpeed(value)){Screen.say(Text.SPEED_RANGE);return;}
   cancelSmooth();AccountAppearance.prefs(Margy.context()).edit().putFloat(SPEED,value).apply();

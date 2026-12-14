@@ -3,6 +3,7 @@ package cat.narezany.margyt;
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -63,21 +64,37 @@ public class StoreActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(0, statusBar(), 0, dp(32));
+        column.setPadding(0, statusBar(), 0, dp(32) + navBar());
         scroll.addView(column, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll);
         setContentView(root);
 
-        try {
-            getWindow().setStatusBarColor(skin.page);
-            getWindow().setNavigationBarColor(skin.page);
-        } catch (Throwable ignored) {
-        }
+        dressTheWindow();
 
         rebuild();
         fetch();
+    }
+
+    private void dressTheWindow() {
+        try {
+            getWindow().setStatusBarColor(skin.page);
+            getWindow().setNavigationBarColor(skin.page);
+            if (Build.VERSION.SDK_INT >= 23) {
+                View decor = getWindow().getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                if (!skin.dark()) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                } else {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                }
+                decor.setSystemUiVisibility(flags);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     // ------------------------------------------------------------ the list
@@ -146,8 +163,8 @@ public class StoreActivity extends Activity {
         column.removeAllViews();
         column.addView(back());
         column.addView(title(Text.STORE));
-        TextView connect=new TextView(this);connect.setText(endpoint.isEmpty()?Local.of("Подключить каталог"):Local.of("Каталог · изменить адрес"));connect.setTextColor(Accent.colour());connect.setTextSize(14);connect.setPadding(skin.margin,dp(8),skin.margin,dp(16));Fonts.apply(connect);Motion.press(connect);connect.setOnClickListener(v->configureCatalog());column.addView(connect);
-        if(!endpoint.isEmpty()){TextView refresh=new TextView(this);refresh.setText(loading?Local.of("Обновление…"):Local.of("Обновить"));refresh.setTextColor(skin.text);refresh.setPadding(skin.margin,dp(8),skin.margin,dp(12));Fonts.apply(refresh);refresh.setOnClickListener(v->{if(!loading){fetch();rebuild();}});column.addView(refresh);}
+        TextView connect=new TextView(this);connect.setText(endpoint.isEmpty()?Local.of("Подключить каталог"):Local.of("Каталог · изменить адрес"));connect.setTextColor(Expressive.readable(Accent.colour(),skin.page,skin.card,skin.text));connect.setTextSize(14);connect.setMinHeight(dp(44));connect.setGravity(Gravity.CENTER_VERTICAL);connect.setPadding(skin.margin,dp(8),skin.margin,dp(8));Fonts.apply(connect);Motion.press(connect);connect.setOnClickListener(v->configureCatalog());column.addView(connect);
+        if(!endpoint.isEmpty()){TextView refresh=new TextView(this);refresh.setText(loading?Local.of("Обновление…"):Local.of("Обновить"));refresh.setTextColor(skin.text);refresh.setTextSize(14);refresh.setMinHeight(dp(44));refresh.setGravity(Gravity.CENTER_VERTICAL);refresh.setPadding(skin.margin,dp(4),skin.margin,dp(12));Fonts.apply(refresh);Motion.press(refresh);refresh.setOnClickListener(v->{if(!loading){fetch();rebuild();}});column.addView(refresh);}
 
         LinearLayout card = card();
         if (offered.isEmpty()) {
@@ -179,14 +196,14 @@ public class StoreActivity extends Activity {
         text.setOrientation(LinearLayout.VERTICAL);
 
         TextView name = new TextView(this);
-        name.setText(plugin.name + "  " + plugin.version);
+        name.setText(plugin.version.length() > 0 ? plugin.name + "  " + plugin.version : plugin.name);
         name.setTextColor(skin.text);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         text.addView(name);
 
         TextView under = new TextView(this);
         String said = plugin.author;
-        if (plugin.about.length() > 0) said += "  ·  " + plugin.about;
+        if (plugin.about.length() > 0) said = said.length() > 0 ? said + "  ·  " + plugin.about : plugin.about;
         under.setText(said);
         under.setTextColor(skin.muted());
         under.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -198,15 +215,18 @@ public class StoreActivity extends Activity {
             warn.setText(Text.STORE_WRONG_VERSION + "  ·  " + plugin.tiktok);
             warn.setTextColor(skin.muted());
             warn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            Fonts.apply(warn);
             text.addView(warn);
         }
 
-        row.addView(text, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        textParams.rightMargin = dp(12);
+        row.addView(text, textParams);
 
         TextView get = new TextView(this);
         get.setText(fits ? Text.STORE_GET : Text.STORE_ANYWAY);
-        get.setTextColor(fits ? onAccent() : skin.text);
+        get.setTextColor(fits ? onAccent() : skin.muted());
         get.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         get.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable pill = new GradientDrawable();
@@ -216,6 +236,7 @@ public class StoreActivity extends Activity {
         } else {
             pill.setColor(0x00000000);
             pill.setStroke(dp(1), skin.muted());
+            get.setAlpha(0.55f);
         }
         get.setBackground(pill);
         get.setEnabled(fits);
@@ -311,7 +332,7 @@ public class StoreActivity extends Activity {
     }
 
     private void configureCatalog(){
-        android.widget.EditText field=new android.widget.EditText(this);field.setText(PluginCatalog.endpoint(this));field.setHint("https://…/catalog.json");field.setTextColor(skin.text);field.setSingleLine(true);Fonts.apply(field);
+        android.widget.EditText field=new android.widget.EditText(this);field.setText(PluginCatalog.endpoint(this));field.setHint("https://…/catalog.json");field.setTextColor(skin.text);field.setHintTextColor(skin.muted());field.setTextSize(15);field.setSingleLine(true);field.setPadding(dp(12),dp(10),dp(12),dp(10));GradientDrawable bg=new GradientDrawable();bg.setColor((skin.text&0xFFFFFF)|0x14000000);bg.setCornerRadius(dp(10));field.setBackground(bg);Fonts.apply(field);
         Panel.with(this,skin,Local.of("Каталог плагинов")).text(Local.of("Каталог Re:lotus подключён по умолчанию. Можно указать другой HTTPS JSON-каталог; пустой адрес отключает магазин.")).view(field).primary(Local.of("Сохранить"),()->{
             try{PluginCatalog.endpoint(this,field.getText().toString());fetch();rebuild();}catch(Exception invalid){Screen.say(invalid.getMessage());}
         }).quiet(Local.of("Назад"),null).show();
@@ -388,9 +409,7 @@ public class StoreActivity extends Activity {
 
     private int onAccent() {
         int colour = Accent.colour();
-        int light = ((colour >> 16) & 0xFF) * 299 + ((colour >> 8) & 0xFF) * 587
-                + (colour & 0xFF) * 114;
-        return light / 1000 > 140 ? 0xFF10221F : 0xFFFFFFFF;
+        return Expressive.ratio(0xFF10221F, colour) >= Expressive.ratio(0xFFFFFFFF, colour) ? 0xFF10221F : 0xFFFFFFFF;
     }
 
     private int dp(float value) {
@@ -400,5 +419,10 @@ public class StoreActivity extends Activity {
     private int statusBar() {
         int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
         return id > 0 ? getResources().getDimensionPixelSize(id) : dp(24);
+    }
+
+    private int navBar() {
+        int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 }

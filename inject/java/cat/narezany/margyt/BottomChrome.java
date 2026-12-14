@@ -25,7 +25,7 @@ final class BottomChrome {
     static void protect(View view) {
         if (view == null) return;
         // the mod's own bar has put the backing away on purpose
-        if (NavBar.inside(view)) {
+        if (NavBar.wears(view)) {
             if (rail.get() == view) restore();
             return;
         }

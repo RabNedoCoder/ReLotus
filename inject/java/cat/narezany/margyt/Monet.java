@@ -104,8 +104,14 @@ final class Monet {
         if (Build.VERSION.SDK_INT < 31) return null;
         Context ctx = Margy.context();
         if (ctx == null) return null;
-        int seed = Accent.fromWallpaper();
-        if (seed == 0) return null;
+        int a200 = sysColor(ctx, "system_accent1_200", 0);
+        int a600 = sysColor(ctx, "system_accent1_600", 0);
+        if (a200 == 0 || a600 == 0) return null;
+        int n900 = sysColor(ctx, "system_neutral1_900", 0);
+        int pDark = sysColor(ctx, "system_primary_dark", 0);
+        int sDark = sysColor(ctx, "system_surface_dark", 0);
+        int seed = a200 ^ (a600 * 31) ^ (n900 * 131) ^ (pDark * 17) ^ (sDark * 53);
+        if (seed == 0) seed = 1;
         if (seed != cachedSeed) {
             cachedSeed = seed;
             cachedDark = null;
@@ -159,13 +165,13 @@ final class Monet {
         int nv700 = sysColor(ctx, "system_neutral2_700", 0xFF444746);
         int nv800 = sysColor(ctx, "system_neutral2_800", n800);
 
-        int a1_100 = sysColor(ctx, "system_accent1_100", 0);
         int a1_200 = sysColor(ctx, "system_accent1_200", 0);
         int a1_600 = sysColor(ctx, "system_accent1_600", 0);
-        int a1_700 = sysColor(ctx, "system_accent1_700", 0);
-        int a1_800 = sysColor(ctx, "system_accent1_800", 0);
-        int a1_900 = sysColor(ctx, "system_accent1_900", 0);
         if (a1_200 == 0 || a1_600 == 0) return null;
+        int a1_100 = sysColor(ctx, "system_accent1_100", NavBar.mix(a1_200, n0, 0.40f));
+        int a1_700 = sysColor(ctx, "system_accent1_700", NavBar.mix(a1_600, n1000, 0.35f));
+        int a1_800 = sysColor(ctx, "system_accent1_800", NavBar.mix(a1_600, n1000, 0.55f));
+        int a1_900 = sysColor(ctx, "system_accent1_900", NavBar.mix(a1_600, n1000, 0.72f));
 
         int a2_100 = sysColor(ctx, "system_accent2_100", a1_100);
         int a2_200 = sysColor(ctx, "system_accent2_200", a1_200);
@@ -189,16 +195,16 @@ final class Monet {
                 dark ? n1000 : n0,
                 "system_surface_container_lowest" + suf);
         int surfaceLow = sysFirst(ctx,
-                dark ? n900 : n50,
+                dark ? n900 : NavBar.mix(n10, n50, 0.45f),
                 "system_surface_container_low" + suf);
         int surfaceContainer = sysFirst(ctx,
                 dark ? NavBar.mix(n900, n800, 0.25f) : n50,
                 "system_surface_container" + suf);
         int surfaceHigh = sysFirst(ctx,
-                dark ? NavBar.mix(n900, n800, 0.65f) : n100,
+                dark ? NavBar.mix(n900, n800, 0.65f) : NavBar.mix(n50, n100, 0.50f),
                 "system_surface_container_high" + suf);
         int surfaceHighest = sysFirst(ctx,
-                dark ? nv800 : nv100,
+                dark ? nv800 : n100,
                 "system_surface_container_highest" + suf);
 
         int onSurface = sysFirst(ctx,

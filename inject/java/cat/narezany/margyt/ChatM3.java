@@ -46,11 +46,10 @@ public final class ChatM3 {
 
     static final String KEY = "chat_m3";
     private static final int BAR = 0x7e0c0340, SKIN = 0x7e0c0341, CARD = 0x7e0c0342, DONE = 0x7e0c0343,
-            HOLD = 0x7e0c0344, WATCH = 0x7e0c0345, AERO_BG = 0x7e0c0346;
+            HOLD = 0x7e0c0344, WATCH = 0x7e0c0345;
 
     static boolean isEnabled() {
         if (Version.LITE) return false;
-        if (FrutigerAero.isEnabled()) return true;
         SharedPreferences prefs = prefs();
         return prefs != null && prefs.getBoolean(KEY, false);
     }
@@ -202,6 +201,7 @@ public final class ChatM3 {
     }
 
     private static void tint(View view, int colour) {
+        if (view == null || isStreakFlameView(view)) return;
         long now = SystemClock.uptimeMillis();
         Object known = view.getTag(SKIN), at = view.getTag(SKIN + 100);
         if (Integer.valueOf(colour).equals(known) && at instanceof Long && now - (Long) at < 1000L) return;
@@ -219,9 +219,6 @@ public final class ChatM3 {
      * of a text view as well: the camera's glyph is not always where its button keeps its children.
      */
     private static Drawable fill(int colour, float[] radii) {
-        if (FrutigerAero.isEnabled()) {
-            return FrutigerAero.glassDrawable(colour, radii);
-        }
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(colour);
         shape.setCornerRadii(radii);
@@ -302,20 +299,11 @@ public final class ChatM3 {
             }
         }
 
-        private final Path clip = new Path();
-
         @Override
         public void draw(Canvas canvas) {
             float right = edge < 0f ? getBounds().right : Math.min(edge, getBounds().right);
             box.set(getBounds().left, getBounds().top, right, getBounds().bottom);
-            if (FrutigerAero.isEnabled()) {
-                clip.rewind();
-                clip.addRoundRect(box, radius, radius, Path.Direction.CW);
-                int col = paint.getColor();
-                FrutigerAero.drawGlassPanel(canvas, clip, box, col, Accent.colour(), FrutigerAero.isDark(col), 0.92f);
-            } else {
-                canvas.drawRoundRect(box, radius, radius, paint);
-            }
+            canvas.drawRoundRect(box, radius, radius, paint);
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
@@ -369,12 +357,6 @@ public final class ChatM3 {
         public void draw(Canvas canvas) {
             int w = getBounds().width(), h = getBounds().height();
             if (w <= 0 || h <= 0) return;
-            if (FrutigerAero.isEnabled()) {
-                float rad = Math.min(w, h) * (0.42f + 0.03f * turn);
-                FrutigerAero.drawGlassOrb(canvas, getBounds().exactCenterX(), getBounds().exactCenterY(),
-                        rad, paint.getColor(), 1f);
-                return;
-            }
             path.rewind();
             // four petals, 13 per cent deep, turned an eighth of the way, into a circle
             float depth = 0.13f * (1f - turn);
@@ -402,16 +384,6 @@ public final class ChatM3 {
     static void apply(View chat) {
         float unit = chat.getResources().getDisplayMetrics().density;
         ProfileM3.Roles r = ProfileM3.roles(chat);
-        if (FrutigerAero.isEnabled() && FrutigerAero.backdropStyle() != FrutigerAero.BACKDROP_NONE) {
-            View list = findRecycler(chat, 0);
-            if (list != null) {
-                int key = r.ground ^ (Accent.colour() * 31) ^ (FrutigerAero.backdropStyle() * 131);
-                if (!Integer.valueOf(key).equals(list.getTag(AERO_BG))) {
-                    list.setTag(AERO_BG, Integer.valueOf(key));
-                    list.setBackground(FrutigerAero.backdropDrawable(r.ground, Accent.colour(), FrutigerAero.isDark(r.ground), false));
-                }
-            }
-        }
         if (isEnabled()) {
             try { header(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: header: " + error); }
             try { hero(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: hero: " + error); }
@@ -419,7 +391,9 @@ public final class ChatM3 {
             try { chips(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: chips: " + error); }
             try { input(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: input: " + error); }
         }
+        try { protectStreakFlames(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: streaks: " + error); }
         try { messages(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: messages: " + error); }
+        try { fixChatPillContrast(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: pill contrast: " + error); }
         try { recolorSendButton(chat, r, unit); } catch (Throwable error) { Diary.detail("chat m3: send: " + error); }
     }
 
@@ -870,11 +844,12 @@ public final class ChatM3 {
                     }
                 }
             }
-            if (icon instanceof ImageView) {
+            if (icon instanceof ImageView && !isStreakFlameView(icon)) {
                 int px = round ? dp(unit, 22f) : dp(unit, 20f);
                 size(icon, px, px);
                 margins(icon, 0, 0, 0, 0);
-                ((ImageView) icon).setColorFilter(round ? r.onSecondary : r.primary, PorterDuff.Mode.SRC_IN);
+                int iconInk = round ? r.onSecondary : NavBar.readable(r.primary, r.container, r.ink, 3.0f);
+                ((ImageView) icon).setColorFilter(iconInk, PorterDuff.Mode.SRC_IN);
             }
             if (label instanceof TextView) write((TextView) label, 14f, r.ink, 600, 0f);
         }
@@ -1136,7 +1111,7 @@ public final class ChatM3 {
             if (bg != null && !(bg instanceof android.graphics.drawable.ColorDrawable
                     && android.graphics.Color.alpha(((android.graphics.drawable.ColorDrawable) bg).getColor()) == 0)) {
                 TextView primaryText = findPrimaryMessageText(v, unit, 0);
-                if (primaryText != null && !isReplyPreview(v, primaryText, unit)) {
+                if (primaryText != null && !isReplyPreview(v, primaryText, unit) && !isActionPill(v, primaryText, unit)) {
                     synchronized (BUBBLES) {
                         BUBBLES.put(v, Boolean.TRUE);
                     }
@@ -1200,7 +1175,7 @@ public final class ChatM3 {
         View ref = sampleHint != null ? sampleHint : list.get(0);
         float unit = ref.getResources().getDisplayMetrics().density;
         int screenW = ref.getResources().getDisplayMetrics().widthPixels;
-        ProfileM3.Roles r = ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF);
+        ProfileM3.Roles r = ProfileM3.roles(ref);
 
         // Compute screen Y & outgoing/incoming side for every captured bubble
         Integer[] order = new Integer[count];
@@ -1223,9 +1198,9 @@ public final class ChatM3 {
         int maxGap = dp(unit, 64f);
         // Warm Monet primaryContainer/onPrimaryContainer for outgoing bubbles (matches M3 chat & avoids neon glare)
         int outFill = r.primaryContainer;
-        int outInk = r.onPrimaryContainer;
+        int outInk = readableInkFor(r.onPrimaryContainer, outFill, r);
         int inFill = r.high;
-        int inInk = r.ink;
+        int inInk = readableInkFor(r.ink, inFill, r);
 
         for (int idx = 0; idx < count; idx++) {
             int cur = order[idx];
@@ -1279,7 +1254,7 @@ public final class ChatM3 {
             int fillCol = isIn ? inFill : outFill;
             int inkCol = isIn ? inInk : outInk;
             int key = fillCol ^ (inkCol * 31) ^ (samePrev ? 1 : 0) ^ (sameNext ? 2 : 0)
-                    ^ (isIn ? 4 : 8) ^ (FrutigerAero.isEnabled() ? 16 : 0);
+                    ^ (isIn ? 4 : 8);
 
             Object prevBg = bubble.getTag(BUBBLE_BG_TAG);
             if (!Integer.valueOf(key).equals(bubble.getTag(BUBBLE_TAG)) || bubble.getBackground() != prevBg) {
@@ -1362,13 +1337,13 @@ public final class ChatM3 {
         margins(sendBtn, dp(unit, 4f), 0, dp(unit, 6f), 0);
         pad(sendBtn, dp(unit, 8f), dp(unit, 8f), dp(unit, 8f), dp(unit, 8f));
         centerVertically(sendBtn);
-        int key = r.primary ^ (r.onPrimary * 31) ^ (FrutigerAero.isEnabled() ? 7 : 0);
+        int key = r.primary ^ (r.onPrimary * 31);
         if (!Integer.valueOf(key).equals(sendBtn.getTag(SEND_TAG))) {
             sendBtn.setTag(SEND_TAG, Integer.valueOf(key));
             sendBtn.setBackgroundTintList(null);
             sendBtn.setBackground(fill(r.primary, corners(unit, 18f, 18f, 18f, 18f)));
         }
-        tintSendGlyphs(sendBtn, r.onPrimary, 0);
+        tintSendGlyphs(sendBtn, readableInkFor(r.onPrimary, r.primary, r), 0);
     }
 
     private static EditText findEditText(View v, int depth) {
@@ -1418,6 +1393,273 @@ public final class ChatM3 {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) {
                 tintSendGlyphs(g.getChildAt(i), ink, depth + 1);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ pill contrast & streak flame protection
+
+    private static String entryName(View v) {
+        if (v == null || v.getId() == View.NO_ID) return "";
+        try {
+            return v.getResources().getResourceEntryName(v.getId());
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private static boolean hasImageChild(View v, int depth) {
+        if (v == null || depth > 2 || v.getVisibility() != View.VISIBLE) return false;
+        if (v instanceof ImageView) return true;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (hasImageChild(g.getChildAt(i), depth + 1)) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Compact inline action/reply pills (e.g. "[smiley] Ответить" next to a media message) must
+     * never be misclassified as outgoing text bubbles by discoverBubbles().
+     */
+    private static boolean isActionPill(View container, TextView tv, float unit) {
+        if (Boolean.TRUE.equals(container.getTag(NATIVE_BUBBLE_TAG))) return false;
+        String meta = (container.getClass().getName() + " " + entryName(container) + " " + entryName(tv))
+                .toLowerCase(java.util.Locale.ROOT);
+        if (meta.contains("reply") || meta.contains("react") || meta.contains("quote")
+                || meta.contains("quick") || meta.contains("chip") || meta.contains("pill")
+                || meta.contains("action") || meta.contains("button") || meta.contains("btn")) {
+            return true;
+        }
+        CharSequence cs = tv.getText();
+        int len = cs == null ? 0 : cs.toString().trim().length();
+        return container.getHeight() <= dp(unit, 48f) && len > 0 && len <= 28
+                && tv.getLineCount() <= 1 && hasImageChild(container, 0);
+    }
+
+    private static int readableInkFor(int preferred, int bg, ProfileM3.Roles r) {
+        int opaqueBg = bg | 0xFF000000;
+        int pref = preferred | 0xFF000000;
+        if (NavBar.contrast(pref, opaqueBg) >= 4.5f) return pref;
+        boolean darkBg = NavBar.bright(opaqueBg) < 0.5f;
+        int fallback = darkBg ? 0xFFF5F5F7 : 0xFF161823;
+        if (r != null) {
+            int ink = r.ink | 0xFF000000;
+            if (NavBar.contrast(ink, opaqueBg) >= 4.5f) return ink;
+            int onSec = r.onSecondary | 0xFF000000;
+            if (NavBar.contrast(onSec, opaqueBg) >= 4.5f) return onSec;
+        }
+        return fallback;
+    }
+
+    private static int extractDrawableColor(Drawable d, int depth) {
+        if (d == null || depth > 4) return 0;
+        if (d instanceof android.graphics.drawable.ColorDrawable) {
+            int c = ((android.graphics.drawable.ColorDrawable) d).getColor();
+            return android.graphics.Color.alpha(c) >= 128 ? c : 0;
+        }
+        if (d instanceof GradientDrawable && android.os.Build.VERSION.SDK_INT >= 24) {
+            ColorStateList fill = ((GradientDrawable) d).getColor();
+            if (fill != null) {
+                int c = fill.getDefaultColor();
+                if (android.graphics.Color.alpha(c) >= 128) return c;
+            }
+            int[] cols = ((GradientDrawable) d).getColors();
+            if (cols != null && cols.length > 0 && android.graphics.Color.alpha(cols[0]) >= 128) {
+                return cols[0];
+            }
+        }
+        if (d instanceof android.graphics.drawable.DrawableWrapper && android.os.Build.VERSION.SDK_INT >= 23) {
+            return extractDrawableColor(((android.graphics.drawable.DrawableWrapper) d).getDrawable(), depth + 1);
+        }
+        if (d instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable ld = (android.graphics.drawable.LayerDrawable) d;
+            for (int i = ld.getNumberOfLayers() - 1; i >= 0; i--) {
+                int c = extractDrawableColor(ld.getDrawable(i), depth + 1);
+                if (c != 0) return c;
+            }
+        }
+        if (d instanceof android.graphics.drawable.DrawableContainer) {
+            return extractDrawableColor(d.getCurrent(), depth + 1);
+        }
+        return 0;
+    }
+
+    private static int resolvePillBackground(View tv, int screenW) {
+        View cur = tv;
+        for (int up = 0; up <= 3 && cur != null; up++) {
+            if (cur.getClass().getName().endsWith("RecyclerView")) break;
+            if (up > 0 && cur.getWidth() > Math.round(screenW * 0.85f)) break;
+            int c = extractDrawableColor(cur.getBackground(), 0);
+            if (c != 0) return c;
+            android.view.ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return 0;
+    }
+
+    private static boolean hasCompactBackground(View tv, float unit, int screenW) {
+        View cur = tv;
+        for (int up = 0; up <= 2 && cur != null; up++) {
+            if (cur.getClass().getName().endsWith("RecyclerView")) break;
+            if (cur.getWidth() > 0 && cur.getWidth() <= Math.round(screenW * 0.85f)
+                    && cur.getHeight() > 0 && cur.getHeight() <= dp(unit, 56f)
+                    && cur.getBackground() != null) {
+                return true;
+            }
+            android.view.ViewParent p = cur.getParent();
+            cur = p instanceof View ? (View) p : null;
+        }
+        return false;
+    }
+
+    private static boolean isInsideCapturedBubble(View tv) {
+        View cur = tv;
+        synchronized (BUBBLES) {
+            for (int up = 0; up <= 3 && cur != null; up++) {
+                if (BUBBLES.containsKey(cur)) return true;
+                android.view.ViewParent p = cur.getParent();
+                cur = p instanceof View ? (View) p : null;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Ensures pill/chip/reply button labels in DM chat (e.g. "Ответить" next to media messages)
+     * always have readable high-contrast text matching their pill background in Light & Dark Monet.
+     */
+    private static void fixChatPillContrast(View chat, ProfileM3.Roles r, float unit) {
+        int screenW = chat.getResources().getDisplayMetrics().widthPixels;
+        View rv = findRecycler(chat, 0);
+        if (rv != null) walkPillContrast(rv, r, unit, screenW, 0);
+        View quickBar = find(chat, "a3n");
+        if (quickBar != null) walkPillContrast(quickBar, r, unit, screenW, 0);
+    }
+
+    private static void walkPillContrast(View v, ProfileM3.Roles r, float unit, int screenW, int depth) {
+        if (v == null || depth > 10 || v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof TextView && !(v instanceof EditText)) {
+            TextView tv = (TextView) v;
+            CharSequence cs = tv.getText();
+            if (cs == null) return;
+            String s = cs.toString().trim();
+            if (s.length() == 0 || s.matches("^\\d{1,2}:\\d{2}(:\\d{2})?$")) return;
+            if (tv.getTextSize() / unit < 10.5f) return;
+            if (isInsideCapturedBubble(tv)) return;
+            int tc = tv.getCurrentTextColor();
+            if ((tc >>> 24) < 128) return;
+            int pillBg = resolvePillBackground(tv, screenW);
+            if (pillBg != 0) {
+                int opaqueBg = pillBg | 0xFF000000;
+                int opaqueTc = tc | 0xFF000000;
+                if (NavBar.contrast(opaqueTc, opaqueBg) < 4.5f) {
+                    tv.setTextColor(readableInkFor(r.ink, opaqueBg, r));
+                }
+            } else if (r.dark && NavBar.bright(tc | 0xFF000000) < 0.38f && hasCompactBackground(tv, unit, screenW)) {
+                tv.setTextColor(readableInkFor(r.ink, r.high, r));
+            }
+            return;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                walkPillContrast(g.getChildAt(i), r, unit, screenW, depth + 1);
+            }
+        }
+    }
+
+    private static boolean hasStreakName(View v) {
+        if (v == null) return false;
+        String cn = v.getClass().getName().toLowerCase(java.util.Locale.ROOT);
+        if (cn.contains("streak") || cn.contains("flame") || cn.contains("fire") || cn.contains("lottie")) return true;
+        String id = entryName(v).toLowerCase(java.util.Locale.ROOT);
+        if (id.contains("streak") || id.contains("flame") || id.contains("fire")) return true;
+        CharSequence desc = v.getContentDescription();
+        if (desc != null) {
+            String d = desc.toString().toLowerCase(java.util.Locale.ROOT);
+            if (d.contains("streak") || d.contains("flame") || d.contains("fire")) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasNumericStreakSibling(View v) {
+        android.view.ViewParent p = v.getParent();
+        if (!(p instanceof ViewGroup)) return false;
+        ViewGroup g = (ViewGroup) p;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View sib = g.getChildAt(i);
+            if (sib != v && sib instanceof TextView && sib.getVisibility() == View.VISIBLE) {
+                CharSequence cs = ((TextView) sib).getText();
+                if (cs != null && cs.toString().trim().matches("^\\d{1,5}\\+?$")) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isStreakFlameView(View v) {
+        if (v == null) return false;
+        if (hasStreakName(v)) return true;
+        android.view.ViewParent p = v.getParent();
+        if (p instanceof View && !(v instanceof TextView) && hasStreakName((View) p)) return true;
+        if (v instanceof ImageView && hasNumericStreakSibling(v)) {
+            float unit = v.getResources().getDisplayMetrics().density;
+            int maxPx = dp(unit, 36f);
+            if (v.getWidth() <= maxPx && v.getHeight() <= maxPx) return true;
+        }
+        return false;
+    }
+
+    private static void clearDrawableTint(Drawable d) {
+        if (d == null) return;
+        try {
+            d.clearColorFilter();
+            if (android.os.Build.VERSION.SDK_INT >= 21) d.setTintList(null);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Prevents streak flame icons next to the username in the DM chat header from being tinted or
+     * recolored while ensuring the streak count number stays readable.
+     */
+    private static void protectStreakFlames(View chat, ProfileM3.Roles r, float unit) {
+        View holder = find(chat, "dyq");
+        if (holder == null) return;
+        View avatar = holder.findViewById(id(chat, "lxd"));
+        walkStreakFlames(holder, avatar, r, unit, 0);
+    }
+
+    private static void walkStreakFlames(View v, View avatar, ProfileM3.Roles r, float unit, int depth) {
+        if (v == null || v == avatar || depth > 8 || v.getVisibility() != View.VISIBLE) return;
+        if (v instanceof ImageView && isStreakFlameView(v)) {
+            ImageView iv = (ImageView) v;
+            iv.clearColorFilter();
+            if (android.os.Build.VERSION.SDK_INT >= 21) iv.setImageTintList(null);
+            clearDrawableTint(iv.getDrawable());
+            return;
+        }
+        if (v instanceof TextView) {
+            TextView tv = (TextView) v;
+            CharSequence cs = tv.getText();
+            String s = cs == null ? "" : cs.toString().trim();
+            boolean isStreakText = s.matches("^\\d{1,5}\\+?$") || hasStreakName(tv)
+                    || (tv.getParent() instanceof View && hasStreakName((View) tv.getParent()));
+            if (isStreakText) {
+                for (Drawable d : tv.getCompoundDrawablesRelative()) clearDrawableTint(d);
+                for (Drawable d : tv.getCompoundDrawables()) clearDrawableTint(d);
+                if (s.matches("^\\d{1,5}\\+?$") && NavBar.contrast(tv.getCurrentTextColor() | 0xFF000000, r.ground) < 4.5f) {
+                    tv.setTextColor(readableInkFor(r.ink, r.ground, r));
+                }
+            }
+            return;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                walkStreakFlames(g.getChildAt(i), avatar, r, unit, depth + 1);
             }
         }
     }
