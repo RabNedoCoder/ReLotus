@@ -671,10 +671,13 @@ final class ChatFolders {
             if (look != null) dress(chip, look);
             else if (chosen) {
                 GradientDrawable fallback = new GradientDrawable();
-                fallback.setCornerRadius(chip.getHeight() / 2f);
+                float radius = chip.getHeight() > 0 ? chip.getHeight() / 2f
+                        : 18f * chip.getResources().getDisplayMetrics().density;
+                fallback.setCornerRadius(radius);
                 fallback.setColor((Accent.colour() & 0xFFFFFF) | 0x33000000);
                 chip.setBackground(fallback);
-                ink(chip, Accent.colour() | 0xFF000000);
+                int ground = Md3.behind(chip) | 0xFF000000;
+                ink(chip, NavBar.readable(Accent.colour() | 0xFF000000, ground, Md3.ink(ground), 4.5f));
             }
         }
     }
@@ -927,7 +930,7 @@ final class ChatFolders {
             row.setBackground(background.getConstantState().newDrawable().mutate());
         }
         TextView sample = firstText(proto, 0);
-        int ink = sample == null ? 0xFF000000 : sample.getCurrentTextColor();
+        int ink = sample == null ? (Themes.isDark() ? 0xFFFFFFFF : 0xFF000000) : sample.getCurrentTextColor();
         for (int i = 0; i < proto.getChildCount(); i++) {
             View child = proto.getChildAt(i);
             ViewGroup.LayoutParams childParams = child.getLayoutParams();

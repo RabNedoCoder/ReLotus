@@ -15,6 +15,7 @@ final class SheetDialog extends Dialog {
     private boolean closing;
     private Runnable entrance;
     private boolean dragAllowed=true;
+    private View gripPill;
     private final SheetDrag drag=new SheetDrag();
     private float dragOrigin;
 
@@ -47,7 +48,7 @@ final class SheetDialog extends Dialog {
 
     @Override public void dismiss() { leave(false); }
     @Override public void cancel() { leave(true); }
-    @Override public void setCanceledOnTouchOutside(boolean allow){super.setCanceledOnTouchOutside(allow);dragAllowed=allow;}
+    @Override public void setCanceledOnTouchOutside(boolean allow){super.setCanceledOnTouchOutside(allow);dragAllowed=allow;if(gripPill!=null)gripPill.setAlpha(allow?1f:0f);}
 
     private void installGrip(){
         if(!(surface instanceof android.view.ViewGroup))return;
@@ -57,7 +58,12 @@ final class SheetDialog extends Dialog {
         final int tag=0x4D477269;
         if(card.findViewWithTag(Integer.valueOf(tag))!=null)return;
         android.widget.FrameLayout grip=new android.widget.FrameLayout(owner);grip.setTag(Integer.valueOf(tag));
-        card.addView(grip,0,new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,dp(16)));
+        View pill=new View(owner);
+        android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
+        bar.setColor((Skin.remembered(owner).text&0x00FFFFFF)|0x4D000000);bar.setCornerRadius(dp(2));
+        pill.setBackground(bar);pill.setAlpha(dragAllowed?1f:0f);gripPill=pill;
+        grip.addView(pill,new android.widget.FrameLayout.LayoutParams(dp(32),dp(4),android.view.Gravity.CENTER));
+        card.addView(grip,0,new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,dp(24)));
         grip.setContentDescription(Local.of("Потяните вниз, чтобы закрыть"));grip.setClickable(true);grip.setFocusable(true);grip.setOnClickListener(v->{if(dragAllowed)cancel();});
         grip.setOnTouchListener((v,event)->{
             if(!dragAllowed || closing || surface==null)return false;
@@ -67,7 +73,7 @@ final class SheetDialog extends Dialog {
                     if(backdrop!=null)backdrop.cancel();dragOrigin=Math.max(0,surface.getTranslationY());surface.animate().withEndAction(null).cancel();surface.setAlpha(1f);
                     drag.start(event.getRawY(),event.getEventTime());return true;
                 case android.view.MotionEvent.ACTION_MOVE:
-                    float distance=dragOrigin+drag.move(event.getRawY(),event.getEventTime());surface.setTranslationY(Math.min(distance,surface.getHeight()));
+                    float distance=dragOrigin+drag.move(event.getRawY(),event.getEventTime());int h=surface.getHeight();surface.setTranslationY(h>0?Math.min(distance,h):distance);
                     if(getWindow()!=null)getWindow().setDimAmount(dim*(1f-0.6f*Math.min(1f,distance/Math.max(1,surface.getHeight()))));return true;
                 case android.view.MotionEvent.ACTION_UP:
                     if(drag.release(surface.getHeight(),owner.getResources().getDisplayMetrics().density,event.getEventTime())){cancel();return true;}

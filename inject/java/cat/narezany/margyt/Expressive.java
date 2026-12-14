@@ -1,6 +1,5 @@
 package cat.narezany.margyt;
 
-import android.widget.TextView;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -199,8 +198,11 @@ final class Expressive {
         }
 
         private void moveTo(float target) {
-            if (motion != null) motion.cancel();
-            if (!animate) {
+            if (motion != null) {
+                motion.cancel();
+                motion = null;
+            }
+            if (!animate || !isVisible() || getCallback() == null) {
                 press = target;
                 invalidateSelf();
                 if (pairedMask != null) pairedMask.invalidateSelf();
@@ -215,6 +217,17 @@ final class Expressive {
                 if (pairedMask != null) pairedMask.invalidateSelf();
             });
             motion.start();
+        }
+
+        @Override
+        public boolean setVisible(boolean visible, boolean restart) {
+            boolean changed = super.setVisible(visible, restart);
+            if (!visible && motion != null) {
+                motion.cancel();
+                motion = null;
+                press = down ? 1f : 0f;
+            }
+            return changed;
         }
 
         /** The corner radii as drawn right now, top pair then bottom pair. */
@@ -247,9 +260,6 @@ final class Expressive {
             if (bounds.isEmpty()) return;
             Path p = currentPath(bounds);
             canvas.drawPath(p, paint);
-            if (!mask && FrutigerAero.isEnabled()) {
-                FrutigerAero.drawTileGlassOverlay(canvas, p, box, colour);
-            }
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
@@ -444,11 +454,10 @@ final class Expressive {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (getWidth() <= 0 || getHeight() <= 0) return;
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float radius = Math.min(getWidth(), getHeight()) / 2f;
-            if (FrutigerAero.isEnabled()) {
-                FrutigerAero.drawGlassOrb(canvas, cx, cy, radius * 0.92f, mix(fillOff, fillOn, state), 1f);
-            } else if (TikTokSettingsM3.colorfulIcons()) {
+            if (TikTokSettingsM3.colorfulIcons()) {
                 paint.setColor(mix(fillOff, fillOn, state));
                 canvas.drawCircle(cx, cy, radius, paint);
             } else {
@@ -483,8 +492,10 @@ final class Expressive {
         FrameLayout box = new FrameLayout(context);
         box.setBackground(tile(context, fill, ripple, size / 2f, size / 2f, dp(context, sizeDp * 0.30f)));
         android.widget.ImageView picture = new android.widget.ImageView(context);
-        glyph.setColorFilter(ink, PorterDuff.Mode.SRC_IN);
-        picture.setImageDrawable(glyph);
+        if (glyph != null) {
+            glyph.setColorFilter(ink, PorterDuff.Mode.SRC_IN);
+            picture.setImageDrawable(glyph);
+        }
         box.addView(picture, new FrameLayout.LayoutParams(size - pad * 2, size - pad * 2, Gravity.CENTER));
         box.setLayoutParams(new LinearLayout.LayoutParams(size, size));
         return box;
@@ -539,9 +550,11 @@ final class Expressive {
         @Override
         public void draw(Canvas canvas) {
             Rect b = getBounds();
+            if (b.isEmpty()) return;
+            float unit = Math.min(b.width(), b.height()) / 24f;
+            if (unit <= 0f) return;
             int saved = canvas.save();
-            canvas.translate(b.left, b.top);
-            float unit = b.width() / 24f;
+            canvas.translate(b.left + (b.width() - 24f * unit) / 2f, b.top + (b.height() - 24f * unit) / 2f);
             canvas.scale(unit, unit);
             ink.setStrokeWidth(2.4f);
             canvas.drawCircle(10.5f, 10.5f, 6.5f, ink);

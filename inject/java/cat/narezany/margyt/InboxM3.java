@@ -37,12 +37,12 @@ final class InboxM3 {
 
     private InboxM3() {}
 
-    private static final int HEADER = 0x7e0c0350, HIDDEN = 0x7e0c0351, STYLED = 0x7e0c0352, OURS = 0x7e0c0353, CHOSEN = 0x7e0c0354, AERO_BG = 0x7e0c0355;
+    private static final int HEADER = 0x7e0c0350, HIDDEN = 0x7e0c0351, STYLED = 0x7e0c0352, OURS = 0x7e0c0353, CHOSEN = 0x7e0c0354;
 
     private static WeakReference<Page> current = new WeakReference<>(null);
 
     static boolean isEnabled() {
-        return !Version.LITE && (FrutigerAero.isEnabled() || Md3.isOn(Md3.KEY_INBOX));
+        return !Version.LITE && Md3.isOn(Md3.KEY_INBOX);
     }
 
     /** Once a frame, from the screen that watches the rows: with the views the rows are in. */
@@ -124,15 +124,6 @@ final class InboxM3 {
                 roles = ProfileM3.rolesFor(ground);
                 if (header != null) header.dress(roles);
             }
-            if (FrutigerAero.isEnabled() && FrutigerAero.backdropStyle() != FrutigerAero.BACKDROP_NONE) {
-                int bgKey = ground ^ (accent * 31) ^ (FrutigerAero.backdropStyle() * 131) ^ (FrutigerAero.bubblesEnabled() ? 17 : 0);
-                if (!Integer.valueOf(bgKey).equals(root.getTag(AERO_BG))) {
-                    root.setTag(AERO_BG, Integer.valueOf(bgKey));
-                    root.setBackground(FrutigerAero.backdropDrawable(ground, accent, FrutigerAero.isDark(ground)));
-                    bar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-                    list.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-                }
-            }
             heading();
             stories();
             chips();
@@ -176,15 +167,8 @@ final class InboxM3 {
             View selecting = idSelect == 0 ? null : bar.findViewById(idSelect);
             boolean chosen = selecting != null && selecting.getVisibility() == View.VISIBLE && selecting.getWidth() > 0;
             float want = chosen ? 1f : 0f;
-            if (FrutigerAero.isEnabled()) {
-                for (int i = 0; i < bar.getChildCount(); i++) {
-                    View child = bar.getChildAt(i);
-                    if (child != header && child.getAlpha() != want) child.setAlpha(want);
-                }
-            } else {
-                View barRow = idBarRow == 0 ? null : bar.findViewById(idBarRow);
-                if (barRow != null && barRow.getAlpha() != want) barRow.setAlpha(want);
-            }
+            View barRow = idBarRow == 0 ? null : bar.findViewById(idBarRow);
+            if (barRow != null && barRow.getAlpha() != want) barRow.setAlpha(want);
             header.setVisibility(chosen ? View.GONE : View.VISIBLE);
             View realMore = idMore == 0 ? null : bar.findViewById(idMore);
             header.more.setVisibility(realMore != null && realMore.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
@@ -399,6 +383,7 @@ final class InboxM3 {
         }
 
         private void dressRow(View row) {
+            protectRowStreakFlame(row, 0);
             // the two findViewById are only needed once per row, and again if the chosen shape changes;
             // the rows are dressed every frame otherwise, which is a search per row per frame for nothing
             String shape = AvatarShape.chosen();
@@ -410,6 +395,49 @@ final class InboxM3 {
             if (small != null) ProfileM3.avatarShape(small);
         }
 
+        private void protectRowStreakFlame(View v, int depth) {
+            if (v == null || depth > 5 || v.getVisibility() != View.VISIBLE) return;
+            int id = v.getId();
+            if (id != View.NO_ID && (id == idBig || id == idSmall)) return;
+            if (v instanceof ImageView) {
+                String meta = (v.getClass().getName() + " " + idName(v)).toLowerCase(java.util.Locale.ROOT);
+                CharSequence desc = v.getContentDescription();
+                boolean streak = meta.contains("streak") || meta.contains("flame") || meta.contains("fire") || meta.contains("lottie")
+                        || (desc != null && desc.toString().toLowerCase(java.util.Locale.ROOT).contains("streak"));
+                if (!streak && v.getParent() instanceof ViewGroup) {
+                    float unit = v.getResources().getDisplayMetrics().density;
+                    if (v.getWidth() <= Math.round(32f * unit) && v.getHeight() <= Math.round(32f * unit)) {
+                        ViewGroup p = (ViewGroup) v.getParent();
+                        for (int i = 0; i < p.getChildCount(); i++) {
+                            View sib = p.getChildAt(i);
+                            if (sib instanceof TextView && sib.getVisibility() == View.VISIBLE) {
+                                CharSequence cs = ((TextView) sib).getText();
+                                if (cs != null && cs.toString().trim().matches("^\\d{1,5}\\+?$")) {
+                                    streak = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (streak) {
+                    ImageView iv = (ImageView) v;
+                    iv.clearColorFilter();
+                    if (android.os.Build.VERSION.SDK_INT >= 21) iv.setImageTintList(null);
+                    Drawable d = iv.getDrawable();
+                    if (d != null) {
+                        d.clearColorFilter();
+                        if (android.os.Build.VERSION.SDK_INT >= 21) d.setTintList(null);
+                    }
+                }
+                return;
+            }
+            if (v instanceof ViewGroup) {
+                ViewGroup g = (ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) protectRowStreakFlame(g.getChildAt(i), depth + 1);
+            }
+        }
+
         void off() {
             if (header != null) {
                 bar.removeView(header);
@@ -419,6 +447,14 @@ final class InboxM3 {
             }
             View barRow = idBarRow == 0 ? null : bar.findViewById(idBarRow);
             if (barRow != null && barRow.getAlpha() != 1f) barRow.setAlpha(1f);
+            if (list.getChildCount() >= 2 && list.getChildAt(1) instanceof ViewGroup) {
+                ViewGroup line = (ViewGroup) list.getChildAt(1);
+                for (int i = line.getChildCount() - 1; i >= 0; i--) {
+                    View one = line.getChildAt(i);
+                    if (one instanceof ChipScroll) line.removeViewAt(i);
+                    else if (one.getAlpha() != 1f) one.setAlpha(1f);
+                }
+            }
             if (barHeight != Integer.MIN_VALUE) {
                 ViewGroup.LayoutParams params = bar.getLayoutParams();
                 if (params != null) {
@@ -460,6 +496,7 @@ final class InboxM3 {
         void sync(ViewGroup chips, ProfileM3.Roles r) {
             float unit = getResources().getDisplayMetrics().density;
             int many = chips.getChildCount();
+            if (many == 0) return;
             int lit = SettingsHome.card(r.primary);
             // what each says, and which is chosen
             StringBuilder sig = new StringBuilder();
@@ -715,8 +752,7 @@ final class InboxM3 {
             if (r == null) return;
             roles = r;
             float unit = getResources().getDisplayMetrics().density;
-            boolean aero = FrutigerAero.isEnabled();
-            setBackgroundColor(aero ? android.graphics.Color.TRANSPARENT : r.ground);
+            setBackgroundColor(r.ground);
             title.setTextColor(r.ink);
             int lit = NavBar.readable(r.primary, r.ground, r.ink, 3f);
             subtitle.setTextColor(r.variant);
@@ -728,35 +764,23 @@ final class InboxM3 {
                 subtitle.setText(coloured);
             }
             for (FrameLayout round : new FrameLayout[] {add, more}) {
-                if (aero) {
-                    round.setBackground(FrutigerAero.glassDrawable(r.container, 999f));
-                } else {
-                    GradientDrawable disc = new GradientDrawable();
-                    disc.setShape(GradientDrawable.OVAL);
-                    disc.setColor(r.container);
-                    round.setBackground(disc);
-                }
+                GradientDrawable disc = new GradientDrawable();
+                disc.setShape(GradientDrawable.OVAL);
+                disc.setColor(r.container);
+                round.setBackground(disc);
             }
             addGlyph.setImageDrawable(new PersonAdd(r.ink));
             moreGlyph.setImageDrawable(new Dots(r.ink));
-            if (aero) {
-                capsule.setBackground(FrutigerAero.glassDrawable(r.high, 28f * unit));
-            } else {
-                GradientDrawable pill = new GradientDrawable();
-                pill.setColor(r.high);
-                pill.setCornerRadius(28f * unit);
-                capsule.setBackground(pill);
-            }
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(r.high);
+            pill.setCornerRadius(28f * unit);
+            capsule.setBackground(pill);
             magnifier.setImageDrawable(new Expressive.Magnifier(r.variant));
             hint.setTextColor(r.variant);
-            if (aero) {
-                filter.setBackground(FrutigerAero.glassDrawable(r.secondary, 14f * unit));
-            } else {
-                GradientDrawable square = new GradientDrawable();
-                square.setColor(r.secondary);
-                square.setCornerRadius(14f * unit);
-                filter.setBackground(square);
-            }
+            GradientDrawable square = new GradientDrawable();
+            square.setColor(r.secondary);
+            square.setCornerRadius(14f * unit);
+            filter.setBackground(square);
             Drawable tune = SettingsGlyph.make("tune", r.onSecondary);
             if (tune != null) filterGlyph.setImageDrawable(tune);
         }

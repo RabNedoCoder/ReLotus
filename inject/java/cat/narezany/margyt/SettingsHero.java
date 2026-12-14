@@ -43,7 +43,7 @@ final class SettingsHero {
     /** The card. `update` runs when the chip that says there is an update is touched. */
     static View create(Context context, Runnable update) {
         final float unit = context.getResources().getDisplayMetrics().density;
-        final ProfileM3.Roles roles = ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF);
+        final ProfileM3.Roles roles = ProfileM3.rolesFor(Skin.remembered(context).page);
         final int primary = roles.primaryContainer;
         final int on = roles.onPrimaryContainer;
         // the cookie: a gentle tonal shift inside the hero container
@@ -84,13 +84,14 @@ final class SettingsHero {
         name.setTextColor(on);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44f);
         name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         name.setIncludeFontPadding(false);
         name.setLetterSpacing(-1.5f / 44f);
         Fonts.apply(name);
         name.setTypeface(Typeface.create(name.getTypeface(), 800, false));
         FrameLayout.LayoutParams nameAt = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
-        nameAt.setMargins(Math.round(24f * unit), 0, 0, Math.round(50f * unit));
+        nameAt.setMargins(Math.round(24f * unit), 0, Math.round(24f * unit), Math.round(50f * unit));
         card.addView(name, nameAt);
 
         LinearLayout chips = new LinearLayout(context);
@@ -100,7 +101,7 @@ final class SettingsHero {
         chips.addView(versionChip(context, on, update));
         FrameLayout.LayoutParams chipsAt = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
-        chipsAt.setMargins(Math.round(24f * unit), 0, 0, Math.round(20f * unit));
+        chipsAt.setMargins(Math.round(24f * unit), 0, Math.round(24f * unit), Math.round(20f * unit));
         card.addView(chips, chipsAt);
 
         // in with a spring, and the cookie turning: both only where the phone allows animations

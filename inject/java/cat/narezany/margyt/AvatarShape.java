@@ -109,7 +109,7 @@ public final class AvatarShape {
     public static void drawArc(Canvas canvas, RectF oval, float start, float sweep,
                                boolean useCentre, Paint paint) {
         int shape = index();
-        if (shape > 0 && !useCentre && oval != null && sweep != 0) {
+        if (shape > 0 && !useCentre && oval != null && sweep != 0 && oval.width() > 0f && oval.height() > 0f) {
             try {
                 synchronized (RING) {
                     RING.rewind();
@@ -124,18 +124,19 @@ public final class AvatarShape {
                     // An arc is measured from three o'clock; the outlines here begin at the top.
                     android.graphics.PathMeasure measure = new android.graphics.PathMeasure(RING, true);
                     float length = measure.getLength();
+                    if (length <= 0f) return;
                     float from = start + (sweep < 0 ? sweep : 0) + 90f;
                     from = ((from % 360f) + 360f) % 360f / 360f * length;
                     float span = Math.min(Math.abs(sweep), 360f) / 360f * length;
-                    Path seg = new Path();
+                    PART.rewind();
                     if (from + span <= length) {
-                        measure.getSegment(from, from + span, seg, true);
+                        measure.getSegment(from, from + span, PART, true);
                     } else {
-                        measure.getSegment(from, length, seg, true);
-                        measure.getSegment(0, from + span - length, seg, true);
+                        measure.getSegment(from, length, PART, true);
+                        measure.getSegment(0, from + span - length, PART, false);
                     }
-                    seg.rLineTo(0f, 0f);
-                    canvas.drawPath(seg, paint);
+                    PART.rLineTo(0f, 0f);
+                    canvas.drawPath(PART, paint);
                     return;
                 }
             } catch (Throwable error) {
@@ -181,8 +182,14 @@ public final class AvatarShape {
 
     /** A shape in a square two across, centred on nothing. Built once and never changed. */
     static Path unit(int shape) {
-        Path known = UNIT[shape];
-        if (known != null) return known;
+        synchronized (UNIT) {
+            Path known = UNIT[shape];
+            if (known != null) return known;
+            return buildUnit(shape);
+        }
+    }
+
+    private static Path buildUnit(int shape) {
         Path made = new Path();
         switch (ALL[shape]) {
             case "rounded":

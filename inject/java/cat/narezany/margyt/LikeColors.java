@@ -247,7 +247,8 @@ public final class LikeColors {
     private static String resourceName(View view) {
         String name = Names.of(view);
         if (name.contains("avatar") || name.contains("photo")
-                || name.contains("thumbnail")) return "";
+                || name.contains("thumbnail") || name.contains("streak")
+                || name.contains("flame") || name.contains("fire")) return "";
         return name;
     }
 }

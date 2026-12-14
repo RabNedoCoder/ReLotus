@@ -45,6 +45,9 @@ final class MD3Progress {
         synchronized (done) {
             done.remove(bar);
         }
+        synchronized (scrubDone) {
+            scrubDone.remove(bar);
+        }
     }
 
     static volatile boolean fingerDown;
@@ -94,13 +97,26 @@ final class MD3Progress {
         // while every layout walked the whole screen once for each time it had come up
         if (root.getTag(TAG_LAYOUT) != null) return;
         root.setTag(TAG_LAYOUT, Boolean.TRUE);
-        root.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+        final java.lang.ref.WeakReference<View> rootRef = new java.lang.ref.WeakReference<View>(root);
+        final ViewTreeObserver.OnGlobalLayoutListener layoutListener = new ViewTreeObserver.OnGlobalLayoutListener() {
             @Override
             public void onGlobalLayout() {
                 try {
-                    if (on()) style(root, 0);
+                    View v = rootRef.get();
+                    if (v != null && v.isAttachedToWindow() && on()) style(v, 0);
                 } catch (Throwable ignored) {
                 }
+            }
+        };
+        root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+        root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {}
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                v.removeOnAttachStateChangeListener(this);
+                v.setTag(TAG_LAYOUT, null);
+                ViewTreeObserver vto = v.getViewTreeObserver();
+                if (vto.isAlive()) vto.removeOnGlobalLayoutListener(layoutListener);
             }
         });
     }
@@ -155,6 +171,7 @@ final class MD3Progress {
             android.view.ViewParent parent = frame.getParent();
             for (int i = 0; i < 4 && parent instanceof ViewGroup; i++) {
                 ((ViewGroup) parent).setClipChildren(false);
+                ((ViewGroup) parent).setClipToPadding(false);
                 parent = parent.getParent();
             }
             ViewGroup home = bar.getParent() instanceof FrameLayout ? (ViewGroup) bar.getParent() : frame;
@@ -206,7 +223,9 @@ final class MD3Progress {
         try {
             View content = seek.getRootView().findViewById(android.R.id.content);
             if (!(content instanceof FrameLayout)) {
-                forget(seek);
+                synchronized (scrubDone) {
+                    scrubDone.remove(seek);
+                }
                 return;
             }
             WavyBar wavy = new WavyBar(seek.getContext(), seek, true);
@@ -237,6 +256,7 @@ final class MD3Progress {
             android.view.ViewParent parent = home.getParent();
             for (int i = 0; i < 4 && parent instanceof ViewGroup; i++) {
                 ((ViewGroup) parent).setClipChildren(false);
+                ((ViewGroup) parent).setClipToPadding(false);
                 parent = parent.getParent();
             }
             WavyBar wavy = new WavyBar(seek.getContext(), seek, null, null);
@@ -345,7 +365,7 @@ final class MD3Progress {
     }
 
     /** The caption lifted: the container under a video that holds the author, the words, the translate button and the sound. */
-    private static java.util.ArrayList<View> lifted = new java.util.ArrayList<View>();
+    private static final java.util.WeakHashMap<View, Boolean> lifted = new java.util.WeakHashMap<View, Boolean>();
     /** When each wave last had the caption above it looked at, by where the wave is: every page has one, and they are not asked in turn. */
     private static final java.util.HashMap<Integer, Long> liftedAt = new java.util.HashMap<Integer, Long>();
     private static int captionId = -1, descId = -1;
@@ -385,17 +405,20 @@ final class MD3Progress {
             float need = bottom - (waveTop - 9f * unit);
             float shift = Math.max(0f, Math.min(need, 48f * unit));
             if (host.getTranslationY() != -shift) host.setTranslationY(-shift);
-            if (!lifted.contains(host)) {
-                if (lifted.size() > 6) lifted.remove(0);
-                lifted.add(host);
+            synchronized (lifted) {
+                lifted.put(host, Boolean.TRUE);
             }
         }
     }
 
     /** The wave is switched off, or gone: the lifted caption is put back where it was. */
     static void unlift() {
-        for (View old : lifted) old.setTranslationY(0f);
-        lifted = new java.util.ArrayList<View>();
+        synchronized (lifted) {
+            for (View old : lifted.keySet()) {
+                if (old != null) old.setTranslationY(0f);
+            }
+            lifted.clear();
+        }
     }
 
     private static void collect(View view, int depth, java.util.ArrayList<View> into) {

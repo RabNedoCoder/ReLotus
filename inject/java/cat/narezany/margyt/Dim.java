@@ -109,9 +109,10 @@ public final class Dim {
     }
 
     private static void apply(Activity activity, boolean immediate) {
-        if (activity == null || activity.getClass().getName().startsWith("cat.narezany.margyt.")) return;
+        if (activity == null || activity.getWindow() == null || activity.getClass().getName().startsWith("cat.narezany.margyt.")) return;
         long now = android.os.SystemClock.uptimeMillis();
         View root = activity.getWindow().getDecorView();
+        if (root == null) return;
         View previousRoot = lastRoot == null ? null : lastRoot.get();
         if (!immediate && previousRoot == root && now - last < QUIET) return;
         last = now;
@@ -413,8 +414,9 @@ public final class Dim {
 
     /** Keep the effect active on a still video, where no layout event occurs. */
     public static void watch(Activity activity) {
-        if (activity == null || activity.getClass().getName().startsWith("cat.narezany.margyt.")) return;
+        if (activity == null || activity.getWindow() == null || activity.getClass().getName().startsWith("cat.narezany.margyt.")) return;
         View root = activity.getWindow().getDecorView();
+        if (root == null) return;
         applyNow(activity);
         synchronized (ticking) {
             if (ticking.containsKey(root)) return;
@@ -428,15 +430,36 @@ public final class Dim {
         final int[] shape={layoutFingerprint(root,0)};
         final long[] printed={0L};
         final int[] misses={0};
-        root.getViewTreeObserver().addOnGlobalLayoutListener(
+        final android.view.ViewTreeObserver.OnGlobalLayoutListener layoutListener =
                 new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override public void onGlobalLayout() {
                 dirty[0] = true;
             }
-        });
+        };
+        final android.view.ViewTreeObserver.OnWindowFocusChangeListener focusListener =
+                new android.view.ViewTreeObserver.OnWindowFocusChangeListener() {
+            @Override public void onWindowFocusChanged(boolean focused) {
+                dirty[0] = true;
+                Activity current = held.get();
+                if (current != null && root.isAttachedToWindow()) applyNow(current);
+            }
+        };
+        root.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+        root.getViewTreeObserver().addOnWindowFocusChangeListener(focusListener);
         root.getViewTreeObserver().addOnPreDrawListener(
                 new android.view.ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
+                Activity owner = held.get();
+                if (owner == null || owner.isDestroyed()) {
+                    android.view.ViewTreeObserver vto = root.getViewTreeObserver();
+                    if (vto != null && vto.isAlive()) {
+                        vto.removeOnPreDrawListener(this);
+                        vto.removeOnGlobalLayoutListener(layoutListener);
+                        vto.removeOnWindowFocusChangeListener(focusListener);
+                    }
+                    synchronized (ticking) { ticking.remove(root); }
+                    return true;
+                }
                 settleDeferred();
                 if(!isConfigured()){dirty[0]=false;return true;}
                 // A video lays something out on nearly every frame, and reading
@@ -457,14 +480,7 @@ public final class Dim {
                 return true;
             }
         });
-        root.getViewTreeObserver().addOnWindowFocusChangeListener(
-                new android.view.ViewTreeObserver.OnWindowFocusChangeListener() {
-            @Override public void onWindowFocusChanged(boolean focused) {
-                dirty[0] = true;
-                Activity current = held.get();
-                if (current != null && root.isAttachedToWindow()) applyNow(current);
-            }
-        });
+
         root.postDelayed(new Runnable() {
             @Override public void run() {
                 Activity current = held.get();
@@ -862,7 +878,7 @@ public final class Dim {
             java.util.Map.Entry<View, Dimmed> entry = iterator.next();
             View view = entry.getKey();
             Dimmed state = entry.getValue();
-            if (view == null || state == null) continue;
+            if (view == null || state == null) { iterator.remove(); continue; }
             // A recycled UI subtree may become a photo before the delayed
             // layout update. Remove our effect before the next frame.
             int children=view instanceof ViewGroup?((ViewGroup)view).getChildCount():0;int shape=childShape(view);
@@ -1087,12 +1103,13 @@ public final class Dim {
         // showed it, after holding a video for double speed hid the buttons and the caption.
         if(!view.isAttachedToWindow() || !view.isShown()){deferred.put(view,new float[]{view.getAlpha(),original});return;}
         deferred.remove(view);
+        Returning prev=returns.remove(view);if(prev!=null)prev.animator.cancel();
         Returning state=new Returning(view.getAlpha(),original);returns.put(view,state);
         java.lang.ref.WeakReference<View> ref=new java.lang.ref.WeakReference<>(view);
         state.animator.setDuration(160L);
         state.animator.addUpdateListener(animation->{View target=ref.get();
             if(target==null || returns.get(target)!=state || Math.abs(target.getAlpha()-state.last)>.001f){animation.cancel();return;}
-            if(!target.isAttachedToWindow() || !target.isShown()){animation.cancel();return;}
+            if(!target.isAttachedToWindow() || !target.isShown()){deferred.put(target,new float[]{state.last,state.original});animation.cancel();return;}
             state.last=(Float)animation.getAnimatedValue();target.setAlpha(state.last);
         });
         state.animator.addListener(new android.animation.AnimatorListenerAdapter(){@Override public void onAnimationEnd(android.animation.Animator animation){View target=ref.get();if(target!=null && returns.get(target)==state)returns.remove(target);}});

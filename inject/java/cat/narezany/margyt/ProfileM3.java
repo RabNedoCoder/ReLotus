@@ -126,8 +126,20 @@ final class ProfileM3 {
         return rolesFor(Md3.behind(view) | 0xFF000000);
     }
 
+    /** Keeps a foreground colour untouched if it already reads well, otherwise shifts toward high-contrast ink. */
+    private static int ensureContrast(int fg, int bg, float minRatio) {
+        int solidBg = bg | 0xFF000000;
+        int solidFg = fg | 0xFF000000;
+        if (NavBar.contrast(solidFg, solidBg) >= minRatio) return solidFg;
+        int target = NavBar.contrast(0xFFFFFFFF, solidBg) >= NavBar.contrast(0xFF161823, solidBg)
+                ? 0xFFFFFFFF : 0xFF161823;
+        int adjusted = NavBar.readable(solidFg, solidBg, target, minRatio);
+        return NavBar.contrast(adjusted, solidBg) >= minRatio ? adjusted : target;
+    }
+
     /** The same roles for a page of this colour, backed by Android's Monet engine when active. */
     static Roles rolesFor(int ground) {
+        ground |= 0xFF000000;
         boolean monetOn = Monet.available();
         boolean themeMat = Themes.isMaterial();
         int flags = (monetOn ? 1 : 0) | (themeMat ? 2 : 0);
@@ -135,7 +147,7 @@ final class ProfileM3 {
         Roles cached = ROLES_CACHE.get(key);
         if (cached != null) return cached;
         Roles r = new Roles();
-        r.ground = ground | 0xFF000000;
+        r.ground = ground;
         r.dark = NavBar.bright(r.ground) < 0.5f;
 
         Monet.Scheme m = monetOn ? Monet.scheme(r.dark) : null;
@@ -143,23 +155,23 @@ final class ProfileM3 {
             if (themeMat) {
                 r.ground = r.dark ? m.surface : m.surfaceLow;
             }
-            r.ink = m.onSurface;
-            r.primary = m.primary;
-            r.onPrimary = m.onPrimary;
-            r.primaryContainer = m.primaryContainer;
-            r.onPrimaryContainer = m.onPrimaryContainer;
             r.container = r.dark ? m.surfaceContainer : m.surfaceLowest;
             r.high = m.surfaceHigh;
             r.surfaceHighest = m.surfaceHighest;
+            r.ink = ensureContrast(m.onSurface, r.ground, 4.5f);
+            r.primary = m.primary;
+            r.onPrimary = ensureContrast(m.onPrimary, r.primary, 4.5f);
+            r.primaryContainer = m.primaryContainer;
+            r.onPrimaryContainer = ensureContrast(m.onPrimaryContainer, r.primaryContainer, 4.5f);
             r.secondaryLight = m.secondaryLight;
-            r.onSecondaryLight = m.onSecondaryLight;
+            r.onSecondaryLight = ensureContrast(m.onSecondaryLight, r.secondaryLight, 4.5f);
             r.secondary = m.secondaryContainer;
-            r.onSecondary = m.onSecondaryContainer;
+            r.onSecondary = ensureContrast(m.onSecondaryContainer, r.secondary, 4.5f);
             r.tertiaryLight = m.tertiaryLight;
-            r.onTertiaryLight = m.onTertiaryLight;
+            r.onTertiaryLight = ensureContrast(m.onTertiaryLight, r.tertiaryLight, 4.5f);
             r.tertiaryContainer = m.tertiaryContainer;
-            r.onTertiaryContainer = m.onTertiaryContainer;
-            r.variant = m.onSurfaceVariant;
+            r.onTertiaryContainer = ensureContrast(m.onTertiaryContainer, r.tertiaryContainer, 4.5f);
+            r.variant = ensureContrast(ensureContrast(m.onSurfaceVariant, r.ground, 4.5f), r.high, 3.5f);
             r.outline = m.outline;
             r.outlineVariant = m.outlineVariant;
             r.error = m.error;
@@ -167,19 +179,21 @@ final class ProfileM3 {
             return r;
         }
 
-        r.ink = Md3.ink(r.ground);
+        r.ink = ensureContrast(Md3.ink(r.ground), r.ground, 4.5f);
         int rawAccent = Accent.colour() | 0xFF000000;
         r.primary = r.dark ? NavBar.mix(rawAccent, 0xFFFFFFFF, 0.34f) : NavBar.mix(rawAccent, 0xFF000000, 0.16f);
-        r.onPrimary = NavBar.contrast(0xFFFFFFFF, r.primary) >= NavBar.contrast(0xFF161823, r.primary)
-                ? 0xFFFFFFFF : NavBar.mix(rawAccent, 0xFF000000, 0.72f);
+        r.onPrimary = ensureContrast(
+                NavBar.contrast(0xFFFFFFFF, r.primary) >= NavBar.contrast(0xFF161823, r.primary)
+                        ? 0xFFFFFFFF : NavBar.mix(rawAccent, 0xFF000000, 0.72f),
+                r.primary, 4.5f);
         r.container = NavBar.mix(r.ground, r.ink, r.dark ? 0.055f : 0.045f);
         r.high = NavBar.mix(r.ground, r.ink, r.dark ? 0.10f : 0.07f);
         r.surfaceHighest = NavBar.mix(r.ground, r.ink, r.dark ? 0.16f : 0.11f);
         r.secondary = NavBar.mix(r.ground, rawAccent, r.dark ? 0.30f : 0.17f);
         r.primaryContainer = NavBar.mix(r.ground, rawAccent, r.dark ? 0.34f : 0.22f);
-        r.onPrimaryContainer = NavBar.readable(NavBar.mix(r.ink, rawAccent, 0.18f), r.primaryContainer, r.ink, 4.5f);
-        r.onSecondary = NavBar.readable(NavBar.mix(r.ink, rawAccent, 0.20f), r.secondary, r.ink, 4.5f);
-        r.variant = NavBar.readable(NavBar.mix(r.ground, r.ink, r.dark ? 0.72f : 0.74f), r.ground, r.ink, 4.5f);
+        r.onPrimaryContainer = ensureContrast(NavBar.mix(r.ink, rawAccent, 0.18f), r.primaryContainer, 4.5f);
+        r.onSecondary = ensureContrast(NavBar.mix(r.ink, rawAccent, 0.20f), r.secondary, 4.5f);
+        r.variant = ensureContrast(ensureContrast(NavBar.mix(r.ground, r.ink, r.dark ? 0.72f : 0.74f), r.ground, 4.5f), r.high, 3.5f);
         r.outline = NavBar.mix(r.ground, r.ink, r.dark ? 0.48f : 0.42f);
         r.outlineVariant = NavBar.mix(r.ground, r.ink, r.dark ? 0.22f : 0.18f);
         float[] hsv = new float[3];
@@ -187,11 +201,11 @@ final class ProfileM3 {
         hsv[0] = (hsv[0] + 60f) % 360f;
         int tertiary = android.graphics.Color.HSVToColor(hsv) | 0xFF000000;
         r.secondaryLight = NavBar.mix(rawAccent, 0xFFFFFFFF, 0.44f);
-        r.onSecondaryLight = NavBar.mix(rawAccent, 0xFF000000, 0.72f);
+        r.onSecondaryLight = ensureContrast(NavBar.mix(rawAccent, 0xFF000000, 0.72f), r.secondaryLight, 4.5f);
         r.tertiaryLight = NavBar.mix(tertiary, 0xFFFFFFFF, 0.42f);
-        r.onTertiaryLight = NavBar.mix(tertiary, 0xFF000000, 0.72f);
+        r.onTertiaryLight = ensureContrast(NavBar.mix(tertiary, 0xFF000000, 0.72f), r.tertiaryLight, 4.5f);
         r.tertiaryContainer = NavBar.mix(r.ground, tertiary, r.dark ? 0.32f : 0.24f);
-        r.onTertiaryContainer = NavBar.readable(NavBar.mix(r.ink, tertiary, 0.18f), r.tertiaryContainer, r.ink, 4.5f);
+        r.onTertiaryContainer = ensureContrast(NavBar.mix(r.ink, tertiary, 0.18f), r.tertiaryContainer, 4.5f);
         r.error = r.dark ? 0xFFF2B8B5 : 0xFFB3261E;
         ROLES_CACHE.put(key, r);
         return r;
@@ -339,9 +353,6 @@ final class ProfileM3 {
     }
 
     private static android.graphics.drawable.Drawable fill(int colour, float[] radii) {
-        if (FrutigerAero.isEnabled()) {
-            return FrutigerAero.glassDrawable(colour, radii);
-        }
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(colour);
         shape.setCornerRadii(radii);
@@ -401,10 +412,29 @@ final class ProfileM3 {
             android.graphics.Matrix fit = new android.graphics.Matrix();
             fit.setScale(w / 2f, h / 2f);
             fit.postTranslate(w / 2f, h / 2f);
+            String shape = AvatarShape.chosen();
+            if ("square".equals(shape)) {
+                outline.setRect(0, 0, w, h);
+                return;
+            }
+            if ("rounded".equals(shape)) {
+                outline.setRoundRect(0, 0, w, h, Math.min(w, h) * 0.22f);
+                return;
+            }
+            if ("circle".equals(shape)) {
+                outline.setOval(0, 0, w, h);
+                return;
+            }
             Path path = new Path();
             AvatarShape.chosenUnit().transform(fit, path);
-            if (android.os.Build.VERSION.SDK_INT >= 30) outline.setPath(path);
-            else outline.setOval(0, 0, w, h);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                try {
+                    outline.setPath(path);
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+            outline.setOval(0, 0, w, h);
         }
     };
     private static final int SHAPE_OF = 0x7e0c033e;
@@ -617,10 +647,12 @@ final class ProfileM3 {
             group.addView(frame, 0);
         }
         if (frame != null) margins(frame, 0, 0, 0, 0);
-        // the round button reaches past the box the picture is in
+        // the round button and rising frames reach past the box the picture is in
         View up = box;
         for (int i = 0; i < 4 && up instanceof ViewGroup && up != head; i++) {
-            if (((ViewGroup) up).getClipChildren()) ((ViewGroup) up).setClipChildren(false);
+            ViewGroup vg = (ViewGroup) up;
+            if (vg.getClipChildren()) vg.setClipChildren(false);
+            if (vg.getClipToPadding()) vg.setClipToPadding(false);
             android.view.ViewParent next = up.getParent();
             up = next instanceof View ? (View) next : null;
         }
@@ -628,10 +660,25 @@ final class ProfileM3 {
         View column = head.findViewById(id(head, "t5_"));
         if (column != null) {
             ViewGroup.LayoutParams params = column.getLayoutParams();
-            if (params instanceof LinearLayout.LayoutParams
-                    && ((LinearLayout.LayoutParams) params).gravity != Gravity.CENTER_VERTICAL) {
-                ((LinearLayout.LayoutParams) params).gravity = Gravity.CENTER_VERTICAL;
-                column.setLayoutParams(params);
+            if (params instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams colParams = (LinearLayout.LayoutParams) params;
+                boolean horizontalRow = row instanceof LinearLayout
+                        && ((LinearLayout) row).getOrientation() == LinearLayout.HORIZONTAL;
+                boolean changed = false;
+                if (colParams.gravity != Gravity.CENTER_VERTICAL) {
+                    colParams.gravity = Gravity.CENTER_VERTICAL;
+                    changed = true;
+                }
+                if (colParams.height != ViewGroup.LayoutParams.WRAP_CONTENT) {
+                    colParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                    changed = true;
+                }
+                if (horizontalRow && (colParams.width != 0 || colParams.weight != 1f)) {
+                    colParams.width = 0;
+                    colParams.weight = 1f;
+                    changed = true;
+                }
+                if (changed) column.setLayoutParams(colParams);
             }
             // 16dp between the picture and the name; as padding, because TikTok sets the margins again at each bind
             pad(column, dp(unit, 16f), 0, 0, 0);
@@ -658,16 +705,21 @@ final class ProfileM3 {
 
         // the description moves under the handle, 8dp below it
         View bio = null;
-        for (int i = 0; i < head.getChildCount(); i++) {
-            View one = head.getChildAt(i);
-            if (one instanceof LinearLayout && one != slab && !Boolean.TRUE.equals(one.getTag(MINE))
-                    && one.getTag(MOVED) == null && !containsId(one, id(head, "t58")) && !isSlab(one, head)) {
-                bio = one;
+        for (int i = 0; i < stack.getChildCount(); i++) {
+            if (stack.getChildAt(i).getTag(MOVED) != null) {
+                bio = stack.getChildAt(i);
                 break;
             }
         }
         if (bio == null) {
-            for (int i = 0; i < stack.getChildCount(); i++) if (stack.getChildAt(i).getTag(MOVED) != null) bio = stack.getChildAt(i);
+            for (int i = 0; i < head.getChildCount(); i++) {
+                View one = head.getChildAt(i);
+                if (one instanceof LinearLayout && one != slab && !Boolean.TRUE.equals(one.getTag(MINE))
+                        && one.getTag(MOVED) == null && !containsId(one, id(head, "t58")) && !isSlab(one, head)) {
+                    bio = one;
+                    break;
+                }
+            }
         }
         if (bio != null) {
             if (bio.getParent() != stack) {
@@ -832,9 +884,10 @@ final class ProfileM3 {
                 share.setMargins(left, 0, right, 0);
                 one.setLayoutParams(share);
             }
+            int cardKey = r.high;
             Object done = one.getTag(CARD);
-            if (!Integer.valueOf(r.high).equals(done)) {
-                one.setTag(CARD, Integer.valueOf(r.high));
+            if (!Integer.valueOf(cardKey).equals(done)) {
+                one.setTag(CARD, Integer.valueOf(cardKey));
                 one.setBackground(fill(r.high, corners(unit, 24f, 24f, 24f, 24f)));
             }
             pad(one, dp(unit, 16f), dp(unit, 14f), dp(unit, 16f), dp(unit, 14f));
@@ -879,10 +932,11 @@ final class ProfileM3 {
         int avail = number.getWidth() - number.getPaddingLeft() - number.getPaddingRight();
         if (text == null || text.length() == 0 || avail <= 0) return;
         // the measure loop is only needed when the number, the width or the size TikTok reset changed
+        String label = text.toString();
         Object kept = number.getTag(STAT);
         if (kept instanceof Object[]) {
             Object[] c = (Object[]) kept;
-            if (c[0] == text && ((Integer) c[1]).intValue() == avail
+            if (label.equals(c[0]) && ((Integer) c[1]).intValue() == avail
                     && Math.abs(number.getTextSize() - ((Float) c[2]).floatValue()) <= 0.5f) {
                 return;
             }
@@ -895,7 +949,7 @@ final class ProfileM3 {
             size -= step;
             probe.setTextSize(size);
         }
-        number.setTag(STAT, new Object[]{text, Integer.valueOf(avail), Float.valueOf(size)});
+        number.setTag(STAT, new Object[]{label, Integer.valueOf(avail), Float.valueOf(size)});
         if (Math.abs(number.getTextSize() - size) > 0.5f) {
             number.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
         }
@@ -965,6 +1019,8 @@ final class ProfileM3 {
             edit.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
             edit.setGravity(Gravity.CENTER);
             edit.setSingleLine(true);
+            edit.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            pad(edit, dp(unit, 16f), 0, dp(unit, 16f), 0);
             row.addView(edit, new LinearLayout.LayoutParams(0, dp(unit, 56f), 1f));
             edit.setOnClickListener(v -> press(pencil));
 
@@ -988,7 +1044,7 @@ final class ProfileM3 {
             });
         }
         margins(row, dp(unit, 16f), dp(unit, 16f), dp(unit, 16f), 0);
-        int key = r.primary ^ (r.secondary * 31) ^ r.ink;
+        int key = r.primary ^ (r.onPrimary * 17) ^ (r.secondary * 31) ^ (r.onSecondary * 131);
         if (!Integer.valueOf(key).equals(row.getTag(GROUP))) {
             row.setTag(GROUP, Integer.valueOf(key));
             TextView edit = (TextView) row.getChildAt(0);

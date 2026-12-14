@@ -42,7 +42,7 @@ public final class M3Switch extends View {
     private int trackOff, trackOn, thumbOff, thumbOn, outlineOff;
 
     {
-        palette(false);
+        palette(!Themes.isDark());
     }
 
     private void palette(boolean light) {
@@ -171,6 +171,18 @@ public final class M3Switch extends View {
     }
 
     @Override
+    protected void onDetachedFromWindow() {
+        if (animator != null) {
+            interruptingAnimation = true;
+            animator.cancel();
+            animator = null;
+            interruptingAnimation = false;
+            position = checked ? 1f : 0f;
+        }
+        super.onDetachedFromWindow();
+    }
+
+    @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         setMeasuredDimension(dp(TRACK_WIDTH), dp(TRACK_HEIGHT));
     }
@@ -200,44 +212,35 @@ public final class M3Switch extends View {
         blob.close();
     }
 
-    /** Authentic Material 3 52x32 switch using real Monet roles (or glossy Aero pill when Frutiger Aero is enabled). */
+    /** Authentic Material 3 52x32 switch using real Monet roles. */
     @Override
     protected void onDraw(Canvas canvas) {
         float w = getWidth(), h = getHeight();
         float unit = getResources().getDisplayMetrics().density;
         float t = position * position * (3f - 2f * position);
-        if (FrutigerAero.isEnabled()) {
-            box.set(unit, unit, w - unit, h - unit);
-            float r = box.height() / 2f;
-            blob.reset();
-            blob.addRoundRect(box, r, r, android.graphics.Path.Direction.CW);
-            int trackCol = blend(0xFF0A243A, FrutigerAero.SKY_ACCENT, t);
-            FrutigerAero.drawGlassPanel(canvas, blob, box, trackCol, Accent.colour(), t < 0.5f, 0.95f);
-            float thumbR = (9.5f + 2.5f * t) * unit;
-            float x = (15f + (37f - 15f) * t) * unit;
-            int orbCol = t > 0.5f ? FrutigerAero.AQUA_GLOW : 0xFFB8DCED;
-            FrutigerAero.drawGlassOrb(canvas, x, h / 2f, thumbR, orbCol, 1f);
-            return;
-        }
+        float enabledAlpha = isEnabled() ? 1f : 0.38f;
+        int fullAlpha = Math.round(255f * enabledAlpha);
+        float pad = h / 2f;
+        float travel = Math.max(0f, w - h);
         // Track: blends surfaceContainerHighest (off) -> primary (on)
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(blend(trackOff | 0xFF000000, trackOn | 0xFF000000, t));
-        paint.setAlpha(255);
+        paint.setAlpha(fullAlpha);
         canvas.drawRoundRect(0f, 0f, w, h, h / 2f, h / 2f, paint);
         // Off-state 2dp outline stroke
         if (t < 0.99f) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2f * unit);
             paint.setColor(outlineOff | 0xFF000000);
-            paint.setAlpha(Math.round(255f * (1f - t)));
+            paint.setAlpha(Math.round(fullAlpha * (1f - t)));
             canvas.drawRoundRect(unit, unit, w - unit, h - unit, h / 2f - unit, h / 2f - unit, paint);
         }
         // Thumb: 16dp (radius 8dp) off -> 24dp (radius 12dp) on
         float radius = (8f + 4f * t) * unit;
-        float x = (16f + (36f - 16f) * t) * unit;
+        float x = pad + travel * t;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(blend(thumbOff | 0xFF000000, thumbOn | 0xFF000000, t));
-        paint.setAlpha(255);
+        paint.setAlpha(fullAlpha);
         canvas.drawCircle(x, h / 2f, radius, paint);
     }
 

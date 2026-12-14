@@ -15,6 +15,7 @@ final class DisclosureBody extends android.widget.FrameLayout {
     }
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (motion!=null) {motion.cancel();motion=null;}
         if (!enter || !Motion.enabled(getContext())) {progress=1f;requestLayout();return;}
         motion=android.animation.ValueAnimator.ofFloat(progress,1f);
         motion.setDuration(180L);
@@ -25,15 +26,15 @@ final class DisclosureBody extends android.widget.FrameLayout {
         motion.start();
     }
     void collapse(Runnable done) {
-        if(motion!=null)motion.cancel();
-        if(!Motion.enabled(getContext())){done.run();return;}
+        if(motion!=null){motion.cancel();motion=null;}
+        if(!Motion.enabled(getContext())){if(done!=null)done.run();return;}
         motion=android.animation.ValueAnimator.ofFloat(progress,0f);motion.setDuration(180L);
         motion.setInterpolator(new android.view.animation.PathInterpolator(0.4f,0f,1f,1f));
         motion.addUpdateListener(a->{progress=(Float)a.getAnimatedValue();requestLayout();});
         motion.addListener(new android.animation.AnimatorListenerAdapter(){
             private boolean cancelled;
             @Override public void onAnimationCancel(android.animation.Animator a){cancelled=true;}
-            @Override public void onAnimationEnd(android.animation.Animator a){if(!cancelled)done.run();}
+            @Override public void onAnimationEnd(android.animation.Animator a){if(!cancelled && done!=null)done.run();}
         });
         motion.start();
     }

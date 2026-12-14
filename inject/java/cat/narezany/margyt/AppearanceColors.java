@@ -245,10 +245,14 @@ public final class AppearanceColors {
                         }
                     }
                     int chosen = get(role);
+                    boolean autoAccent = false;
                     if (COMMENT_LIKE.equals(role)
                             && !activeLikeColour(text.getCurrentTextColor())) chosen = 0;
-                    if (chosen == 0 && accentElement(textName, role)) chosen = Accent.colour();
-                    if (chosen != 0) text.setTextColor(chosen);
+                    if (chosen == 0 && accentElement(textName, role)) {
+                        chosen = Accent.colour();
+                        autoAccent = true;
+                    }
+                    if (chosen != 0) text.setTextColor(autoAccent ? Accent.readableText(text, chosen) : chosen);
                     else if (!COMMENT_LIKE.equals(role) && original != null)
                         text.setTextColor(original);
                 }
@@ -367,17 +371,18 @@ public final class AppearanceColors {
         if (!creatorLabel) return;
         if (start > 0 && Character.isLetter(plain.charAt(start - 1))) return;
         if (end < plain.length() && Character.isLetter(plain.charAt(end))) return;
+        int ink = Accent.readableText(view, Accent.colour());
         if (content instanceof android.text.Spanned) {
             android.text.Spanned old = (android.text.Spanned) content;
             CreatorSpan[] spans = old.getSpans(start, end, CreatorSpan.class);
-            if (spans.length == 1 && spans[0].getForegroundColor() == Accent.colour()
+            if (spans.length == 1 && spans[0].getForegroundColor() == ink
                     && old.getSpanStart(spans[0]) == start && old.getSpanEnd(spans[0]) == end)
                 return;
         }
         SpannableStringBuilder styled = new SpannableStringBuilder(content);
         CreatorSpan[] old = styled.getSpans(0, styled.length(), CreatorSpan.class);
         for (CreatorSpan span : old) styled.removeSpan(span);
-        styled.setSpan(new CreatorSpan(Accent.colour()), start, end,
+        styled.setSpan(new CreatorSpan(ink), start, end,
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(styled);
     }
@@ -410,7 +415,8 @@ public final class AppearanceColors {
         // precedence over words such as "avatar" in the same resource name.
         if (interactiveAccentName(name)) return false;
         return has(name, "video", "photo", "avatar", "thumbnail", "cover",
-                "live_photo", "livephoto", "sticker", "emoji", "player");
+                "live_photo", "livephoto", "sticker", "emoji", "player",
+                "streak", "flame", "fire");
     }
 
     private static boolean interactiveAccentName(String name) {

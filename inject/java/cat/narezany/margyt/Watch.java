@@ -57,6 +57,7 @@ public final class Watch implements Application.ActivityLifecycleCallbacks {
             ChatFolders.attach(activity);
             InboxClean.attach(activity);
             ChatM3.attach(activity);
+            SponsorBlock.attach(activity);
         }
         Screamer.attach(activity);
         ViewEditor.attach(activity);

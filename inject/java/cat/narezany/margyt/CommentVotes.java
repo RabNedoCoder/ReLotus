@@ -3,8 +3,10 @@ package cat.narezany.margyt;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
 import android.view.View;
@@ -30,7 +32,8 @@ final class CommentVotes {
 
     /** TikTok's own like and dislike buttons, by the names of their resources, and the count beside the like. */
     private static final String LIKE_BUTTON = "nd7", DISLIKE_BUTTON = "k0p", COUNT = "tv_like_count";
-    private static final int INK = 0xFF8A8A8A;
+    private static final int INK_DARK = 0xFFB0B0B0;
+    private static final int INK_LIGHT = 0xFF666666;
 
     private static volatile Boolean on;
     private static long swept;
@@ -103,18 +106,31 @@ final class CommentVotes {
         }
     }
 
-    /** The colour of TikTok's own like count beside the icon, so the chevron reads in light and dark and turns when voted. */
+    /** The colour of TikTok's own like count beside the icon, or active Monet/theme muted ink for dislike & uncounted icons. */
     private static int ink(View icon) {
         if (icon.getParent() instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) icon.getParent();
             for (int i = 0; i < group.getChildCount(); i++) {
                 View child = group.getChildAt(i);
-                if (child instanceof TextView && COUNT.equals(name(child))) {
-                    return ((TextView) child).getCurrentTextColor();
+                if (child instanceof TextView && child.getVisibility() == View.VISIBLE && COUNT.equals(name(child))) {
+                    int color = ((TextView) child).getCurrentTextColor();
+                    if (Color.alpha(color) >= 0x40) return color;
                 }
             }
         }
-        return INK;
+        try {
+            boolean dark = Themes.isDark();
+            if (Themes.isMaterial() && Monet.available()) {
+                Monet.Scheme scheme = Monet.scheme(dark);
+                if (scheme != null) return scheme.onSurfaceVariant;
+            }
+            if (Themes.isEnabled()) {
+                return (Themes.text() & 0x00FFFFFF) | 0xB3000000;
+            }
+            return dark ? INK_DARK : INK_LIGHT;
+        } catch (Throwable ignored) {
+            return INK_DARK;
+        }
     }
 
     /** The ids TikTok gives the heart and the thumb once the vote is cast: the like and the dislike. */
@@ -153,6 +169,8 @@ final class CommentVotes {
         private final View icon;
         private final boolean up;
         private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private int alpha = 255;
 
         Chevron(View icon, boolean up) {
             this.icon = icon;
@@ -168,14 +186,19 @@ final class CommentVotes {
             float unit = icon.getHeight() / 32f;
             if (unit <= 0f) return;
             boolean pointsUp = up != flipped(icon);
-            ink.setColor(voted(icon) ? Accent.colour() : ink(icon));
+            int color = voted(icon) ? Accent.colour() : ink(icon);
+            if (alpha < 255) {
+                int scaled = (Color.alpha(color) * alpha + 127) / 255;
+                color = (color & 0x00FFFFFF) | (scaled << 24);
+            }
+            ink.setColor(color);
             ink.setStrokeWidth(2.8f * unit);
             int saved = canvas.save();
             canvas.translate(getBounds().exactCenterX() - 16f * unit, getBounds().exactCenterY() - 16f * unit);
             // up: the point is at the top; down: the point is at the bottom
             float near = pointsUp ? 19f : 12f, far = pointsUp ? 12f : 19f;
             // one outline, not two lines: where they meet, two translucent strokes would show a darker dot
-            android.graphics.Path path = new android.graphics.Path();
+            path.rewind();
             path.moveTo(9 * unit, near * unit);
             path.lineTo(16 * unit, far * unit);
             path.lineTo(23 * unit, near * unit);
@@ -183,8 +206,8 @@ final class CommentVotes {
             canvas.restoreToCount(saved);
         }
 
-        @Override public void setAlpha(int alpha) {}
-        @Override public void setColorFilter(ColorFilter filter) {}
+        @Override public void setAlpha(int alpha) { this.alpha = Math.max(0, Math.min(255, alpha)); invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter filter) { ink.setColorFilter(filter); invalidateSelf(); }
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 }

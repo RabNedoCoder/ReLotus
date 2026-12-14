@@ -119,9 +119,16 @@ public final class Fonts {
         forget();
         SharedPreferences prefs = prefs();
         if (prefs != null) prefs.edit().putString(KEY_EMOJI, value).apply();
+        repaint();
     }
 
-    private static void forget() {
+    private static void repaint() {
+        try {
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(Themes::repaintVisible);
+        } catch (Throwable ignored) {}
+    }
+
+    private static synchronized void forget() {
         face = null;
         looked = false;
         styleBase=null;styled=new Typeface[4];
@@ -209,7 +216,7 @@ public final class Fonts {
             if (test == null) return false;
             if (!temporary.renameTo(out)) return false;
             destination.edit().putString(forEmoji?KEY_EMOJI:KEY,forEmoji?EMOJI_FILE:FILE).apply();
-            if(owner.equals(AccountAppearance.scope(context)))reload();
+            if(owner.equals(AccountAppearance.scope(context))){reload();repaint();}
             return true;
         } catch (Throwable error) {
             Diary.note("font: " + error);
@@ -236,9 +243,12 @@ public final class Fonts {
 
     private static synchronized Typeface lookedUp() {
         if (looked) return face;
+        Context context = Margy.context();
+        Typeface built = build(context, name(), emoji());
+        if (context == null) return built;
         // built under the lock and only then called built: the flag used to
         // go up first, so whatever asked next was handed nothing
-        face = build();
+        face = built;
         looked = true;
         return face;
     }
@@ -288,16 +298,17 @@ public final class Fonts {
 
         if (context == null || SYSTEM.equals(emoji)
                 || android.os.Build.VERSION.SDK_INT < 29) {
-            if (context == null) looked = false;
             return plain;
         }
 
+        Typeface combined = null;
         String asset = packAsset(context, emoji);
-        if (asset != null) return hybrid(context, letters, null, asset);
-
-        File pack = emojiFile(context, emoji);
-        if (!pack.isFile()) return plain;
-        return hybrid(context, letters, pack, null);
+        if (asset != null) combined = hybrid(context, letters, null, asset);
+        else {
+            File pack = emojiFile(context, emoji);
+            if (pack.isFile()) combined = hybrid(context, letters, pack, null);
+        }
+        return combined != null ? combined : plain;
     }
 
     /**

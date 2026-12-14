@@ -9,6 +9,7 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
@@ -54,7 +55,7 @@ final class PhotoGrid {
         box.setOrientation(LinearLayout.VERTICAL);
         int across = Math.min(dp(c, 480), c.getResources().getDisplayMetrics().widthPixels - dp(c, 24)) - dp(c, 28);
         int gap = dp(c, 6);
-        int width = (across - gap * (PER_LINE - 1)) / PER_LINE;
+        int width = Math.max(dp(c, 48), (across - gap * (PER_LINE - 1)) / PER_LINE);
         int height = Math.round(width * 4f / 3f);
         LinearLayout line = null;
         for (int i = 0; i < photos.size(); i++) {
@@ -66,9 +67,17 @@ final class PhotoGrid {
                 where.topMargin = i == 0 ? 0 : gap;
                 box.addView(line, where);
             }
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(width, height);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, height, 1f);
             size.leftMargin = i % PER_LINE == 0 ? 0 : gap;
             line.addView(tile(c, skin, photos.get(i), i, picked, changed), size);
+        }
+        int rem = photos.size() % PER_LINE;
+        if (line != null && rem != 0) {
+            for (int k = rem; k < PER_LINE; k++) {
+                LinearLayout.LayoutParams filler = new LinearLayout.LayoutParams(0, height, 1f);
+                filler.leftMargin = gap;
+                line.addView(new View(c), filler);
+            }
         }
         return box;
     }
@@ -96,11 +105,16 @@ final class PhotoGrid {
         TextView number = new TextView(c);
         number.setText(String.valueOf(index + 1));
         number.setTextColor(Color.WHITE);
-        number.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        number.setShadowLayer(dp(c, 3), 0, 0, 0xAA000000);
+        number.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        number.setPadding(dp(c, 6), dp(c, 2), dp(c, 6), dp(c, 2));
+        GradientDrawable badge = new GradientDrawable();
+        badge.setColor(0x88000000);
+        badge.setCornerRadius(dp(c, 8));
+        number.setBackground(badge);
+        Fonts.apply(number);
         FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        corner.leftMargin = dp(c, 7);
-        corner.bottomMargin = dp(c, 4);
+        corner.leftMargin = dp(c, 6);
+        corner.bottomMargin = dp(c, 6);
         tile.addView(number, corner);
 
         final Tick tick = new Tick(c);
@@ -190,8 +204,7 @@ final class PhotoGrid {
                 return;
             }
             int accent = Accent.colour();
-            int red = (accent >> 16) & 0xFF, green = (accent >> 8) & 0xFF, blue = accent & 0xFF;
-            paint.setColor((red * 299 + green * 587 + blue * 114) / 1000 > 150 ? 0xFF111111 : Color.WHITE);
+            paint.setColor(Expressive.ratio(0xFF111111, accent) >= Expressive.ratio(Color.WHITE, accent) ? 0xFF111111 : Color.WHITE);
             paint.setStrokeWidth(unit * 2.2f);
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
@@ -208,6 +221,7 @@ final class PhotoGrid {
         boolean on;
         private final float radius;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
 
         Ring(Context c, float radius) {
             super(c);
@@ -220,7 +234,8 @@ final class PhotoGrid {
             float unit = getResources().getDisplayMetrics().density, half = unit * 1.5f;
             paint.setStrokeWidth(half * 2);
             paint.setColor(Accent.colour());
-            canvas.drawRoundRect(new RectF(half, half, getWidth() - half, getHeight() - half), radius - half, radius - half, paint);
+            box.set(half, half, getWidth() - half, getHeight() - half);
+            canvas.drawRoundRect(box, radius - half, radius - half, paint);
         }
     }
 

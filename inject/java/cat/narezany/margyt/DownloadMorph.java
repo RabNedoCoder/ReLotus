@@ -20,5 +20,5 @@ final class DownloadMorph {
         return radius*mix(FLOWER[i%128],FLOWER[(i+1)%128],index-i);
     }
     static float radius(float angle,float width,float height,float density,float phase){return mix(roundedRay(angle,width,height,18*density),flowerRay(angle,27*density),phase);}
-    static int colour(int from,int to,float phase){int result=0;for(int shift=0;shift<=24;shift+=8)result|=Math.round(mix((from>>>shift)&255,(to>>>shift)&255,phase))<<shift;return result;}
+    static int colour(int from,int to,float phase){int result=0;for(int shift=0;shift<=24;shift+=8)result|=Math.max(0,Math.min(255,Math.round(mix((from>>>shift)&255,(to>>>shift)&255,phase))))<<shift;return result;}
 }

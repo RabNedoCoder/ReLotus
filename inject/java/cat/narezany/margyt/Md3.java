@@ -69,10 +69,6 @@ final class Md3 {
 
     private static boolean on(int which) {
         if (Version.LITE) return false;
-        if (FrutigerAero.isEnabled()) {
-            if (which == ICONS) return FrutigerAero.iconsEnabled();
-            return true;
-        }
         Boolean known = ON[which];
         if (known != null) return known;
         Context context = Margy.context();
@@ -235,12 +231,18 @@ final class Md3 {
             box.set(whole.left + left, whole.top + top, whole.right - right, whole.bottom - bottom);
             float want = selected ? 1f : 0f;
             if (morph != want) {
-                long now = android.os.SystemClock.uptimeMillis();
-                float step = Math.min(now - (morphAt == 0L ? now - 16L : morphAt), 48L) / 240f;
-                morphAt = now;
-                morph = want > morph ? Math.min(want, morph + step) : Math.max(want, morph - step);
-                if (morph == want) morphAt = 0L;
-                again();
+                View slot = host == null ? null : host.get();
+                if (slot == null || !slot.isAttachedToWindow() || !Motion.enabled(slot.getContext())) {
+                    morph = want;
+                    morphAt = 0L;
+                } else {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    float step = Math.min(now - (morphAt == 0L ? now - 16L : morphAt), 48L) / 240f;
+                    morphAt = now;
+                    morph = want > morph ? Math.min(want, morph + step) : Math.max(want, morph - step);
+                    if (morph == want) morphAt = 0L;
+                    again();
+                }
             }
             if (wide > 0f) box.left = box.right - wide;
             if (kind == CARD && parts != null) {
@@ -332,13 +334,6 @@ final class Md3 {
                         float half = strokeWidth * 0.5f;
                         canvas.drawRoundRect(x - radius + half, y - radius + half, x + radius - half, y + radius - half, corner, corner, strokePaint);
                     }
-                    if (FrutigerAero.isEnabled()) {
-                        box.set(x - radius, y - radius, x + radius, y + radius);
-                        edge.rewind();
-                        edge.addRoundRect(box, corner, corner, android.graphics.Path.Direction.CW);
-                        FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
-                                FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
-                    }
                 } else {
                     canvas.drawCircle(x, y, radius, paint);
                     if (strokeWidth > 0f && strokeColor != 0) {
@@ -346,14 +341,9 @@ final class Md3 {
                         strokePaint.setStrokeWidth(strokeWidth);
                         canvas.drawCircle(x, y, Math.max(1f, radius - strokeWidth * 0.5f), strokePaint);
                     }
-                    if (FrutigerAero.isEnabled()) {
-                        box.set(x - radius, y - radius, x + radius, y + radius);
-                        edge.rewind();
-                        edge.addOval(box, android.graphics.Path.Direction.CW);
-                        FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
-                                FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
-                    }
                 }
+            } else if (box.width() <= 0f || box.height() <= 0f) {
+                return;
             } else if (kind == CARD && (foot >= 0f && foot != radius || morph > 0f || button > 0f)) {
                 // Material 3 Expressive: keep segmented corners intact; tint active container with Monet primary
                 float eased = morph * morph * (3f - 2f * morph);
@@ -382,12 +372,6 @@ final class Md3 {
                     float half = strokeWidth * 0.5f;
                     canvas.drawRoundRect(box.left + half, box.top + half, box.right - half, box.bottom - half,
                             Math.max(0f, round - half), Math.max(0f, round - half), strokePaint);
-                }
-                if (FrutigerAero.isEnabled() && box.width() > 6f && box.height() > 6f) {
-                    edge.rewind();
-                    edge.addRoundRect(box, round, round, android.graphics.Path.Direction.CW);
-                    FrutigerAero.drawGlassOverlay(canvas, edge, box, Accent.colour(),
-                            FrutigerAero.isDark(paint.getColor()), 0.85f * (paint.getAlpha() / 255f));
                 }
             }
             if (kind == CARD && button > 0f && squares) drawButton(canvas);
@@ -433,9 +417,9 @@ final class Md3 {
 
         /** Drawn again, and everything round it: a section reaches past the slot it is the background of. */
         private void again() {
-            invalidateSelf();
             View slot = host == null ? null : host.get();
-            if (slot == null) return;
+            if (slot == null || !slot.isAttachedToWindow()) return;
+            invalidateSelf();
             slot.invalidate();
             Object up = slot.getParent();
             if (up instanceof View) ((View) up).invalidate();
@@ -1251,6 +1235,7 @@ final class Md3 {
             }
             SAMPLE.eraseColor(0);
             int saved = SAMPLER.save();
+            Rect prevBounds = new Rect(wrapped.getBounds());
             try {
                 int iw = wrapped.getIntrinsicWidth();
                 int ih = wrapped.getIntrinsicHeight();
@@ -1266,6 +1251,7 @@ final class Md3 {
             } catch (Throwable ignored) {
                 return false;
             } finally {
+                wrapped.setBounds(prevBounds);
                 SAMPLER.restoreToCount(saved);
             }
             int hits = 0;
@@ -1640,54 +1626,6 @@ final class Md3 {
             return true;
         }
 
-        private static final int AERO_BG_TAG = 0x7e0c0441;
-
-        private static void dressAeroSurface(View target, boolean fullBackdrop) {
-            if (target == null || !FrutigerAero.isEnabled()) return;
-            int style = FrutigerAero.backdropStyle();
-            if (style == FrutigerAero.BACKDROP_NONE) return;
-            int bg = Themes.background();
-            int accent = Accent.colour();
-            int key = (style << 24) ^ (FrutigerAero.bubblesEnabled() ? 0x55AA : 0) ^ accent ^ bg;
-            Object kept = target.getTag(AERO_BG_TAG);
-            if (kept instanceof Integer && ((Integer) kept).intValue() == key) return;
-            target.setTag(AERO_BG_TAG, Integer.valueOf(key));
-            if (fullBackdrop) {
-                target.setBackground(FrutigerAero.backdropDrawable(bg, accent, FrutigerAero.isDark(bg)));
-            } else {
-                float r = 22f * target.getResources().getDisplayMetrics().density;
-                target.setBackground(FrutigerAero.glassDrawable(bg, new float[]{r, r, r, r, 0f, 0f, 0f, 0f}));
-            }
-        }
-
-        private static void dressCommentAero(View edit) {
-            android.view.ViewParent p = edit.getParent();
-            boolean inComments = false;
-            View sheet = null;
-            View inputBar = p instanceof View ? (View) p : null;
-            for (int i = 0; i < 12 && p instanceof View; i++) {
-                View v = (View) p;
-                String cn = v.getClass().getName().toLowerCase(java.util.Locale.ROOT);
-                if (cn.contains("comment")) inComments = true;
-                if (inComments && v.getHeight() > edit.getResources().getDisplayMetrics().heightPixels * 0.45f) {
-                    sheet = v;
-                    break;
-                }
-                p = v.getParent();
-            }
-            if (!inComments) return;
-            if (inputBar != null) {
-                float r = 22f * edit.getResources().getDisplayMetrics().density;
-                int key = 0x5A000000 ^ Accent.colour() ^ FrutigerAero.glossStrength();
-                Object kept = inputBar.getTag(AERO_BG_TAG);
-                if (!(kept instanceof Integer) || ((Integer) kept).intValue() != key) {
-                    inputBar.setTag(AERO_BG_TAG, Integer.valueOf(key));
-                    inputBar.setBackground(FrutigerAero.glassDrawable(Themes.background(), r));
-                }
-            }
-            if (sheet != null) dressAeroSurface(sheet, false);
-        }
-
         private void visit(View view, int depth, boolean inProfile) {
             if (view == null || depth > 45 || view.getVisibility() != View.VISIBLE) return;
             int id = view.getId();
@@ -1702,7 +1640,6 @@ final class Md3 {
                 }
                 if (id == profileRoot) {
                     inProfile = true;
-                    dressAeroSurface(view, true);
                 }
                 if (id == profileTabs && view instanceof ViewGroup) {
                     tabStrip((ViewGroup) view);
@@ -1719,9 +1656,6 @@ final class Md3 {
             }
             int kind = kind(view);
             if (kind == K_PAGER) return;  // a video and everything on it: the buttons beside it come another way
-            if (FrutigerAero.isEnabled() && view instanceof android.widget.EditText) {
-                dressCommentAero(view);
-            }
             if (kind == K_ROW) {
                 Object parent = view.getParent();
                 if (parent instanceof ViewGroup) {
@@ -1937,7 +1871,7 @@ final class Md3 {
         ProfileM3.Roles feedRoles = (on && role == CHOSEN_OVER_VIDEO) ? ProfileM3.rolesFor(0xFF000000) : null;
         for (int i = 0; i < strip.getChildCount(); i++) {
             View tab = strip.getChildAt(i);
-            if (tab.isSelected() && on) {
+            if (isTabSelected(tab) && on) {
                 Shape pill = wear(tab, PILL);
                 pill.left = pill.right = sides * unit;
                 pill.top = pill.bottom = ends * unit;
@@ -1990,7 +1924,9 @@ final class Md3 {
             chip.radius = 12f * unit;
             chip.left = chip.right = 3f * unit;
             int h = tab.getHeight();
-            float vInset = h > Math.round(40f * unit) ? Math.max(4f * unit, (h - 32f * unit) * 0.5f) : 4f * unit;
+            float vInset = h > Math.round(40f * unit)
+                    ? Math.max(4f * unit, (h - 32f * unit) * 0.5f)
+                    : (h > 0 ? Math.min(4f * unit, Math.max(0f, (h - 24f * unit) * 0.5f)) : 4f * unit);
             chip.top = chip.bottom = vInset;
             if (sel) {
                 chip.strokeWidth = 0f;
@@ -2300,6 +2236,22 @@ final class Md3 {
                 root.setTag(WATCHED, screen);
                 root.getViewTreeObserver().addOnGlobalLayoutListener(screen);
                 root.getViewTreeObserver().addOnPreDrawListener(screen);
+                final Screen attached = screen;
+                root.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                    @Override public void onViewAttachedToWindow(View v) {}
+                    @Override
+                    public void onViewDetachedFromWindow(View v) {
+                        v.removeOnAttachStateChangeListener(this);
+                        v.removeCallbacks(attached.later);
+                        attached.owed = false;
+                        v.setTag(WATCHED, null);
+                        ViewTreeObserver vto = v.getViewTreeObserver();
+                        if (vto.isAlive()) {
+                            vto.removeOnGlobalLayoutListener(attached);
+                            vto.removeOnPreDrawListener(attached);
+                        }
+                    }
+                });
             }
             // a switch may have been turned while another screen was up
             screen.rowsSeen = screen.cellsSeen = -1;

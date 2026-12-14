@@ -7,12 +7,15 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 import org.json.*;
 import java.io.*;
@@ -67,7 +70,7 @@ public final class PluginEditorActivity extends Activity {
 
  // ---------------------------------------------------------------- small helpers
  private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
- private int onAccent(){int c=Accent.colour();return (((c>>16)&255)*299+((c>>8)&255)*587+(c&255)*114)/1000>140?0xFF10221F:0xFFFFFFFF;}
+ private int onAccent(){int c=Accent.colour();return Expressive.ratio(0xFF10221F,c)>=Expressive.ratio(0xFFFFFFFF,c)?0xFF10221F:0xFFFFFFFF;}
  private TextView text(String value,int size){TextView v=new TextView(this);v.setText(value);v.setTextColor(skin.text);v.setTextSize(size);Fonts.apply(v);v.setPadding(0,dp(8),0,dp(4));return v;}
  private TextView small(String value){TextView v=text(value,12);v.setTextColor(skin.muted());v.setPadding(0,0,0,0);return v;}
  private LinearLayout card(LinearLayout parent){
@@ -77,20 +80,20 @@ public final class PluginEditorActivity extends Activity {
  private EditText input(String hint,String value,int max,boolean multi){
   EditText v=new EditText(this);v.setHint(hint);v.setTextColor(skin.text);v.setHintTextColor(skin.muted());v.setTextSize(15);v.setSingleLine(!multi);v.setMaxLines(multi?3:1);
   v.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(max)});v.setText(value);Fonts.apply(v);v.setPadding(dp(12),dp(10),dp(12),dp(10));
-  GradientDrawable g=new GradientDrawable();g.setColor(0x22888888);g.setCornerRadius(dp(10));v.setBackground(g);return v;
+  GradientDrawable g=new GradientDrawable();g.setColor((skin.text&0xFFFFFF)|0x14000000);g.setCornerRadius(dp(10));v.setBackground(g);return v;
  }
  private EditText field(LinearLayout parent,String hint,String value,int max,boolean multi){EditText v=input(hint,value,max,multi);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);parent.addView(v,p);return v;}
  private LinearLayout line(LinearLayout parent){LinearLayout r=new LinearLayout(this);r.setOrientation(0);r.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(6);parent.addView(r,p);return r;}
  private void cell(LinearLayout row,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1f);p.rightMargin=dp(6);row.addView(v,p);}
  private TextView x(Runnable run){TextView v=text("\u2715",16);v.setTextColor(skin.muted());v.setPadding(dp(8),dp(8),dp(4),dp(8));v.setOnClickListener(w->run.run());Motion.press(v);return v;}
  private TextView pill(String label,boolean primary,Runnable run){
-  TextView v=text(label,15);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(48));v.setPadding(dp(16),0,dp(16),0);
-  GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(24));g.setColor(primary?Accent.colour():skin.card);v.setBackground(g);v.setTextColor(primary?onAccent():Accent.colour());
+  TextView v=text(label,15);v.setGravity(Gravity.CENTER);v.setMinHeight(dp(48));v.setPadding(dp(16),0,dp(16),0);v.setMaxLines(1);v.setEllipsize(TextUtils.TruncateAt.END);
+  GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(24));g.setColor(primary?Accent.colour():skin.card);v.setBackground(g);v.setTextColor(primary?onAccent():Expressive.readable(Accent.colour(),skin.card,skin.page,skin.text));
   v.setOnClickListener(w->{if(!busy)run.run();});Motion.press(v);return v;
  }
  private void addPill(LinearLayout parent,TextView v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1f);p.rightMargin=dp(6);p.leftMargin=dp(6);parent.addView(v,p);}
  private static String hex(String s){s=s.trim();return s.startsWith("#")?s:"#"+s;}
- private static void tint(View v,String s){try{v.setBackgroundColor(Color.parseColor(hex(s)));}catch(Exception e){v.setBackgroundColor(0x33888888);}}
+ private void tint(View v,String s){GradientDrawable g=new GradientDrawable();g.setCornerRadius(dp(6));g.setStroke(dp(1),(skin.text&0xFFFFFF)|0x33000000);try{g.setColor(Color.parseColor(hex(s)));}catch(Exception e){g.setColor((skin.text&0xFFFFFF)|0x22000000);}v.setBackground(g);}
  /** A titled block with a round + on the right; the card under it holds the items. */
  private LinearLayout section(String title,String about,Runnable add){
   LinearLayout h=new LinearLayout(this);h.setOrientation(0);h.setGravity(Gravity.CENTER_VERTICAL);h.setPadding(dp(4),dp(14),0,dp(4));
@@ -102,15 +105,22 @@ public final class PluginEditorActivity extends Activity {
 
  // ---------------------------------------------------------------- screen
  private void build(){
-  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(skin.page);
+  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(skin.page);root.setFitsSystemWindows(true);
   ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(14),dp(4),dp(14),dp(20));scroll.addView(body);
   bar=new LinearLayout(this);bar.setOrientation(0);bar.setPadding(dp(8),dp(6),dp(8),dp(10));bar.setBackgroundColor(skin.page);
   root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));root.addView(bar,new LinearLayout.LayoutParams(-1,-2));setContentView(root);
-  getWindow().setStatusBarColor(skin.page);getWindow().setNavigationBarColor(skin.page);
+  try{
+   getWindow().setStatusBarColor(skin.page);getWindow().setNavigationBarColor(skin.page);
+   if(Build.VERSION.SDK_INT>=23){View decor=getWindow().getDecorView();int flags=decor.getSystemUiVisibility();
+    if(!skin.dark()){flags|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;if(Build.VERSION.SDK_INT>=26)flags|=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;}
+    else{flags&=~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;if(Build.VERSION.SDK_INT>=26)flags&=~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;}
+    decor.setSystemUiVisibility(flags);
+   }
+  }catch(Throwable ignored){}
 
   LinearLayout top=new LinearLayout(this);top.setOrientation(0);top.setGravity(Gravity.CENTER_VERTICAL);
   TextView back=text("\u2190",24);back.setPadding(dp(4),dp(8),dp(16),dp(8));back.setOnClickListener(v->finish());Motion.press(back);top.addView(back);
-  top.addView(text(file?Local.of("Добавить в магазин"):binary!=null?Local.of("Данные плагина"):Local.of("Новый плагин"),20));body.addView(top);
+  TextView heading=text(file?Local.of("Добавить в магазин"):binary!=null?Local.of("Данные плагина"):Local.of("Новый плагин"),20);heading.setMaxLines(1);heading.setEllipsize(TextUtils.TruncateAt.END);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1f));body.addView(top);
   if(file&&note!=null){TextView n=small(note);n.setPadding(dp(4),0,0,dp(8));body.addView(n);}
   else if(binary!=null){TextView n=small(Local.of("Код сохраняется. После изменения плагин нужно включить заново."));n.setPadding(dp(4),0,0,dp(8));body.addView(n);}
 
@@ -120,7 +130,7 @@ public final class PluginEditorActivity extends Activity {
   LinearLayout right=new LinearLayout(this);right.setOrientation(1);row.addView(right,new LinearLayout.LayoutParams(0,-2,1f));
   name=field(right,Local.of("Название"),binary==null?source.optString("name"):binary.name,80,false);
   LinearLayout vr=line(right);version=input(Local.of("Версия"),source.optString("version"),32,false);cell(vr,version);author=input(Local.of("Автор"),source.optString("author"),80,false);cell(vr,author);
-  id=field(head,Local.of("ID: латиница, например my.plugin"),source.optString("id"),80,false);if(binary!=null||file)id.setEnabled(false);
+  id=field(head,Local.of("ID: латиница, например my.plugin"),source.optString("id"),80,false);if(binary!=null||file){id.setEnabled(false);id.setAlpha(0.6f);}
   if(binary!=null||file)description=field(head,Local.of("Описание, до 240 символов"),binary!=null?binary.description:source.optString("description"),240,true);
   if(file)tiktok=field(head,Local.of("Версия TikTok (необязательно)"),"",32,false);
   paintIcon();
@@ -145,9 +155,9 @@ public final class PluginEditorActivity extends Activity {
 
  /** Grey rounded square with a plus; shows the picture once there is one. */
  private FrameLayout iconBox(){
-  FrameLayout f=new FrameLayout(this);GradientDrawable g=new GradientDrawable();g.setColor(0x33888888);g.setCornerRadius(dp(20));f.setBackground(g);
+  FrameLayout f=new FrameLayout(this);GradientDrawable g=new GradientDrawable();g.setColor((skin.text&0xFFFFFF)|0x16000000);g.setCornerRadius(dp(20));f.setBackground(g);
   image=new ImageView(this);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setPadding(dp(10),dp(10),dp(10),dp(10));f.addView(image,new FrameLayout.LayoutParams(-1,-1));
-  plus=new TextView(this);plus.setText("+");plus.setTextSize(40);plus.setTextColor(skin.muted());plus.setGravity(Gravity.CENTER);f.addView(plus,new FrameLayout.LayoutParams(-1,-1));
+  plus=new TextView(this);plus.setText("+");plus.setTextSize(40);plus.setTextColor(skin.muted());plus.setGravity(Gravity.CENTER);Fonts.apply(plus);f.addView(plus,new FrameLayout.LayoutParams(-1,-1));
   f.setContentDescription(Local.of("Иконка плагина"));Motion.press(f);
   f.setOnClickListener(v->{if(busy)return;if(icon==null){pickIcon();return;}
    Panel.with(this,skin,Local.of("Иконка")).primary(Local.of("Выбрать другую"),()->pickIcon()).quiet(Local.of("Убрать"),()->{icon=null;paintIcon();}).quiet(Text.CLOSE,null).show();});
@@ -159,7 +169,14 @@ public final class PluginEditorActivity extends Activity {
   Command c=new Command();c.box=new LinearLayout(this);c.box.setOrientation(1);c.box.setPadding(0,0,0,dp(6));commands.addView(c.box);
   LinearLayout r=line(c.box);
   c.title=input(Local.of("Название кнопки"),row==null?"":row.optString("title"),80,false);cell(r,c.title);
-  c.action=new Spinner(this);String[] options={Local.of("Сообщение"),Local.of("Копировать"),Local.of("Окно")};c.action.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,options));String action=row==null?"message":row.optString("action");c.action.setSelection(action.equals("window")?2:action.equals("copy")?1:0);
+  c.action=new Spinner(this);String[] options={Local.of("Сообщение"),Local.of("Копировать"),Local.of("Окно")};
+  GradientDrawable spBg=new GradientDrawable();spBg.setColor((skin.text&0xFFFFFF)|0x14000000);spBg.setCornerRadius(dp(10));c.action.setBackground(spBg);
+  GradientDrawable popBg=new GradientDrawable();popBg.setColor(skin.card);popBg.setCornerRadius(dp(12));popBg.setStroke(dp(1),(skin.text&0xFFFFFF)|0x1A000000);c.action.setPopupBackgroundDrawable(popBg);
+  c.action.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,options){
+   @Override public View getView(int pos,View convert,ViewGroup parent){TextView tv=convert instanceof TextView?(TextView)convert:new TextView(PluginEditorActivity.this);tv.setText(getItem(pos));tv.setTextColor(skin.text);tv.setTextSize(14);tv.setSingleLine(true);tv.setEllipsize(TextUtils.TruncateAt.END);tv.setGravity(Gravity.CENTER_VERTICAL);tv.setPadding(dp(10),dp(10),dp(10),dp(10));Fonts.apply(tv);return tv;}
+   @Override public View getDropDownView(int pos,View convert,ViewGroup parent){TextView tv=convert instanceof TextView?(TextView)convert:new TextView(PluginEditorActivity.this);tv.setText(getItem(pos));tv.setTextColor(skin.text);tv.setBackgroundColor(skin.card);tv.setTextSize(15);tv.setSingleLine(true);tv.setEllipsize(TextUtils.TruncateAt.END);tv.setGravity(Gravity.CENTER_VERTICAL);tv.setPadding(dp(14),dp(12),dp(14),dp(12));Fonts.apply(tv);return tv;}
+  });
+  String action=row==null?"message":row.optString("action");c.action.setSelection(action.equals("window")?2:action.equals("copy")?1:0);
   r.addView(c.action,new LinearLayout.LayoutParams(dp(130),-2));
   r.addView(x(()->{rows.remove(c);commands.removeView(c.box);sync(commands);}));
   c.value=field(c.box,Local.of("Текст"),row==null?"":row.optString("value"),1024,true);
@@ -219,8 +236,8 @@ public final class PluginEditorActivity extends Activity {
      Plugins.install(this,Uri.fromFile(temporary));
      if(publish){JSONObject metadata=new JSONObject().put("id",binary.id).put("name",value.getString("name")).put("version",value.getString("version")).put("author",value.getString("author")).put("about",value.optString("description")).put("tiktok",value.optString("tiktok"));JSONObject request=new JSONObject().put("action","publish-package").put("metadata",metadata).put("archive",b64(archive));if(art!=null)request.put("icon",b64(art));PluginAdmin.call(this,request);}
     }
-    runOnUiThread(()->{busy=false;Screen.say(publish?Local.of("Опубликовано в магазине"):Local.of("Сохранено"));finish();});
-   }catch(Exception e){runOnUiThread(()->{busy=false;Popup.show(this,Local.of("Не сохранено"),e.getMessage());});}finally{if(temporary!=null)temporary.delete();}});
+    runOnUiThread(()->{busy=false;Screen.say(publish?Local.of("Опубликовано в магазине"):Local.of("Сохранено"));if(!isFinishing())finish();});
+   }catch(Exception e){runOnUiThread(()->{busy=false;if(!isFinishing())Popup.show(this,Local.of("Не сохранено"),e.getMessage());});}finally{if(temporary!=null)temporary.delete();}});
   }catch(Exception e){Popup.show(this,Local.of("Проверьте поля"),e.getMessage());}
  }
 
@@ -257,14 +274,14 @@ public final class PluginEditorActivity extends Activity {
     PluginAudit.Report report=Plugins.inspect(this,Uri.fromFile(temporary));if(report.blocked)throw new Exception(report.summary());
     byte[] pic=files.get("icon.png");byte[] small=pic==null?null:smallIcon(pic);
     String found=report.findings.isEmpty()?Local.of("Ничего особенного не найдено."):report.summary();
-    runOnUiThread(()->{busy=false;source=manifest;dex=files.get("classes.dex");icon=small;note=found;build();});
-   }catch(Exception e){runOnUiThread(()->{busy=false;Screen.say(e.getMessage());finish();});}finally{if(temporary!=null)temporary.delete();}});
+    runOnUiThread(()->{busy=false;if(isFinishing())return;source=manifest;dex=files.get("classes.dex");icon=small;note=found;build();});
+   }catch(Exception e){runOnUiThread(()->{busy=false;Screen.say(e.getMessage());if(!isFinishing())finish();});}finally{if(temporary!=null)temporary.delete();}});
    return;
   }
   if(request!=PICK_ICON||result!=RESULT_OK||data==null||data.getData()==null)return;
   busy=true;Net.away("plugin icon",()->{try(InputStream in=getContentResolver().openInputStream(data.getData())){
    byte[] next=smallIcon(readStream(in,2097152));
-   runOnUiThread(()->{busy=false;icon=next;paintIcon();});
+   runOnUiThread(()->{busy=false;if(isFinishing())return;icon=next;paintIcon();});
   }catch(Exception e){runOnUiThread(()->{busy=false;Screen.say(e.getMessage());});}});
  }
 }

@@ -9,7 +9,7 @@ class ArchivePlayerTest(unittest.TestCase):
   sources['android/content/SharedPreferences.java']=sources['android/content/SharedPreferences.java'].replace('boolean contains(String k);','float getFloat(String k,float d);boolean contains(String k);')
   sources['android/content/Context.java']=sources['android/content/Context.java'].replace('public boolean contains(String k){','public float getFloat(String k,float d){return values.containsKey(k)?((Number)values.get(k)).floatValue():d;}public boolean contains(String k){')
   sources.update({
- 'android/os/Looper.java':'package android.os;public class Looper{public static Looper getMainLooper(){return new Looper();}}',
+ 'android/os/Looper.java':'package android.os;public class Looper{static final Looper MAIN=new Looper();public static Looper getMainLooper(){return MAIN;}public static Looper myLooper(){return MAIN;}}',
  'android/os/SystemClock.java':'package android.os;public class SystemClock{public static long now;public static long uptimeMillis(){return now;}}',
  'android/os/Handler.java':'package android.os;public class Handler{public static java.util.List<Runnable> queue=new java.util.ArrayList<>();public Handler(Looper l){}public void post(Runnable r){r.run();}public void postDelayed(Runnable r,long d){queue.add(r);}public void removeCallbacks(Runnable r){queue.remove(r);}public static void tick(long now){SystemClock.now=now;java.util.List<Runnable> old=new java.util.ArrayList<>(queue);queue.clear();for(Runnable r:old)r.run();}}',
  'android/text/InputType.java':'package android.text;public class InputType{public static int TYPE_CLASS_NUMBER=2,TYPE_NUMBER_FLAG_DECIMAL=8192;}',
@@ -21,6 +21,8 @@ class ArchivePlayerTest(unittest.TestCase):
  'cat/narezany/margyt/Text.java':'package cat.narezany.margyt;class Text{static String SPEED_RANGE="",PLAYER_NOT_READY="",CUSTOM_SPEED="",PLAYER_SPEED="",APPLY="",CLOSE="";}',
  'cat/narezany/margyt/Skin.java':'package cat.narezany.margyt;class Skin{static Skin remembered(android.content.Context c){return new Skin();}}',
  'cat/narezany/margyt/ModDialog.java':'package cat.narezany.margyt;class ModDialog{interface Choice{void on(Object d,int i);}static class Builder{Builder(android.content.Context c){}Builder setItems(String[] s,Choice ch){return this;}void show(){}}}',
+ 'cat/narezany/margyt/SponsorBlock.java':'package cat.narezany.margyt;class SponsorBlock{static void playing(String a){}}',
+ 'cat/narezany/margyt/VideoStats.java':'package cat.narezany.margyt;class VideoStats{static void report(Object p){}}',
  'cat/narezany/margyt/Panel.java':'package cat.narezany.margyt;class Panel{static Panel with(android.content.Context c,Skin s,String t){return new Panel();}android.widget.EditText field(String s){return new android.widget.EditText();}Panel primaryKeepOpen(String s,Runnable r){return this;}Panel quiet(String s,Runnable r){return this;}void show(){}void close(){}}'
   })
   for name in ['NativeRead','PlayerTools']:sources['cat/narezany/margyt/'+name+'.java']=(ROOT/'inject/java/cat/narezany/margyt'/(name+'.java')).read_text(encoding='utf-8')

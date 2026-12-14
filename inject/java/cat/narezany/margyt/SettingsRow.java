@@ -82,39 +82,14 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         }
         Diary.note("settings screen is up");
         final View decor = activity.getWindow().getDecorView();
-        if (decor.getTag(TAG) != null) return;
+        if (decor.getTag(TAG) != null) {
+            reskinFallback(activity, decor);
+            return;
+        }
         SettingsCell.newScreen();
         decor.setTag(TAG, Boolean.TRUE);
 
         decor.getViewTreeObserver().addOnGlobalLayoutListener(new Injector(activity));
-        if (FrutigerAero.isEnabled()) {
-            attachAeroOverlay(activity);
-        }
-    }
-
-    private static final int AERO_OVERLAY_TAG = 0x4D617270;
-
-    private static void attachAeroOverlay(Activity activity) {
-        try {
-            ViewGroup content = (ViewGroup) activity.getWindow()
-                    .getDecorView().findViewById(android.R.id.content);
-            if (content == null || content.getTag(AERO_OVERLAY_TAG) != null) return;
-            content.setTag(AERO_OVERLAY_TAG, Boolean.TRUE);
-            Skin skin = Skin.of(content);
-            if (FrutigerAero.backdropStyle() != FrutigerAero.BACKDROP_NONE) {
-                content.setBackground(FrutigerAero.backdropDrawable(skin.page, Accent.colour(), skin.dark()));
-            }
-            View overlay = new View(activity);
-            overlay.setClickable(false);
-            overlay.setFocusable(false);
-            overlay.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            overlay.setBackground(FrutigerAero.atmosphereOverlayDrawable(Accent.colour(), skin.dark()));
-            content.addView(overlay, new android.widget.FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
-        } catch (Throwable error) {
-            Diary.note("aero settings overlay failed: " + error);
-        }
     }
 
     /**
@@ -132,16 +107,17 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
             if (content == null || content.getTag(SAVE_TAG) != null) return;
             content.setTag(SAVE_TAG, Boolean.TRUE);
 
+            ProfileM3.Roles roles = ProfileM3.rolesFor(Themes.isDark() ? 0xFF000000 : 0xFFFFFFFF);
             TextView save = new TextView(activity);
             save.setText(Text.SAVE_AVATAR);
-            save.setTextColor(0xFFFFFFFF);
+            save.setTextColor(roles.onPrimary);
             save.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             save.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             save.setGravity(Gravity.CENTER);
             save.setPadding(dp(activity, 22), dp(activity, 11), dp(activity, 22), dp(activity, 11));
 
             GradientDrawable pill = new GradientDrawable();
-            pill.setColor(Accent.colour());
+            pill.setColor(roles.primary);
             pill.setCornerRadius(dp(activity, 22));
             save.setBackground(pill);
             save.setOnClickListener(new View.OnClickListener() {
@@ -168,6 +144,24 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
     }
 
     private static final int SAVE_TAG = 0x4D617269;  // "Margi"
+    private static final int FALLBACK_TAG = 0x4D617279;
+
+    private static void reskinFallback(Activity activity, View decor) {
+        try {
+            Object held = decor.getTag(FALLBACK_TAG);
+            if (!(held instanceof View[])) return;
+            View[] parts = (View[]) held;
+            if (parts.length < 3 || parts[0] == null) return;
+            Skin skin = Skin.remembered(activity);
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(skin.card);
+            background.setCornerRadius(skin.radius);
+            parts[0].setBackground(background);
+            if (parts[1] instanceof TextView) ((TextView) parts[1]).setTextColor(skin.text);
+            if (parts[2] instanceof TextView) ((TextView) parts[2]).setTextColor(skin.muted());
+        } catch (Throwable ignored) {
+        }
+    }
 
     @Override
     public void onActivityCreated(Activity activity, Bundle state) {
@@ -341,14 +335,10 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(activity, 16), 0, dp(activity, 16), 0);
 
-        if (FrutigerAero.isEnabled()) {
-            row.setBackground(FrutigerAero.glassDrawable(skin.card, skin.radius));
-        } else {
-            GradientDrawable background = new GradientDrawable();
-            background.setColor(skin.card);
-            background.setCornerRadius(skin.radius);
-            row.setBackground(background);
-        }
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(skin.card);
+        background.setCornerRadius(skin.radius);
+        row.setBackground(background);
 
         ImageView glyph = new ImageView(activity);
         Bitmap emblem = Launcher.preview(Launcher.DEFAULT);
@@ -388,6 +378,10 @@ public final class SettingsRow implements Application.ActivityLifecycleCallbacks
             }
         });
 
+        try {
+            activity.getWindow().getDecorView().setTag(FALLBACK_TAG, new View[] {row, title, chevron});
+        } catch (Throwable ignored) {
+        }
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(skin.margin, statusBar(activity) + dp(activity, 8),

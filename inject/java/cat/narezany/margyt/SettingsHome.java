@@ -255,7 +255,6 @@ final class SettingsHome {
         private final Pin pin;
         private final ProfileM3.Roles r;
         private final GradientDrawable back = new GradientDrawable();
-        private FrutigerAero.GlassBoxDrawable aeroBack;
         private final ImageView icon;
         private final TextView name;
         private final Switch toggle;
@@ -277,12 +276,7 @@ final class SettingsHome {
             int pad = Math.round(16f * unit);
             setPadding(pad, pad, pad, pad);
             back.setCornerRadius(28f * unit);
-            if (FrutigerAero.isEnabled()) {
-                aeroBack = FrutigerAero.glassDrawable(offBack, 28f * unit);
-                setBackground(aeroBack);
-            } else {
-                setBackground(back);
-            }
+            setBackground(back);
             setClickable(true);
             setContentDescription(pin.title);
 
@@ -335,8 +329,7 @@ final class SettingsHome {
         private void paint(float t) {
             ArgbEvaluator blend = new ArgbEvaluator();
             int bg = (Integer) blend.evaluate(t, offBack, onBack);
-            if (aeroBack != null) aeroBack.setBaseColor(bg);
-            else back.setColor(bg);
+            back.setColor(bg);
             int ink = (Integer) blend.evaluate(t, offInk, onInk);
             name.setTextColor(ink);
             int iconInk = (Integer) blend.evaluate(t, r.variant, r.primary);
@@ -369,24 +362,8 @@ final class SettingsHome {
             invalidate();
         }
 
-        private final Path aeroPath = new Path();
-        private final android.graphics.RectF aeroBox = new android.graphics.RectF();
-
         @Override protected void onDraw(Canvas canvas) {
             float w = getWidth(), h = getHeight();
-            if (FrutigerAero.isEnabled()) {
-                aeroBox.set(unit, unit, w - unit, h - unit);
-                float r = aeroBox.height() / 2f;
-                aeroPath.rewind();
-                aeroPath.addRoundRect(aeroBox, r, r, Path.Direction.CW);
-                int trackCol = blend(0xFF0A243A, FrutigerAero.SKY_ACCENT, t);
-                FrutigerAero.drawGlassPanel(canvas, aeroPath, aeroBox, trackCol, Accent.colour(), t < 0.5f, 0.95f);
-                float thumbR = (9.5f + 2.5f * t) * unit;
-                float x = (15f + (37f - 15f) * t) * unit;
-                int orbCol = t > 0.5f ? FrutigerAero.AQUA_GLOW : 0xFFB8DCED;
-                FrutigerAero.drawGlassOrb(canvas, x, h / 2f, thumbR, orbCol, 1f);
-                return;
-            }
             // M3 track: smoothly blends surfaceContainerHighest (off) -> primary (on)
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(blend(trackOff | 0xFF000000, trackOn | 0xFF000000, t));
@@ -454,16 +431,15 @@ final class SettingsHome {
         label.setText(Local.of("РАЗДЕЛЫ"));
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
         label.setLetterSpacing(0.02f);
-        label.setTextColor(NavBar.readable(r.primary, r.ground, r.ink, 3f));
+        label.setTextColor(NavBar.readable(r.primary, r.ground, r.ink, 4.5f));
         Fonts.apply(label);
         label.setTypeface(Typeface.create(label.getTypeface(), 700, false));
         label.setPadding(Math.round(28f * unit), Math.round(22f * unit), Math.round(28f * unit), Math.round(8f * unit));
         block.addView(label);
 
-        int[][] pairs = {{containerOf(r, 0), onOf(r, 0)}, {containerOf(r, 1), onOf(r, 1)}, {containerOf(r, 2), onOf(r, 2)}};
         LinearLayout group = new LinearLayout(context);
         group.setOrientation(LinearLayout.VERTICAL);
-        group.setPadding(Math.round(12f * unit), 0, Math.round(12f * unit), 0);
+        group.setPadding(Math.round(16f * unit), 0, Math.round(16f * unit), 0);
         for (int i = 0; i < list.size(); i++) {
             final Section section = list.get(i);
             LinearLayout row = new LinearLayout(context);
@@ -475,14 +451,10 @@ final class SettingsHome {
             boolean first = i == 0, last = i == list.size() - 1;
             float top = first ? big : small, bottom = last ? big : small;
             float[] rowRadii = new float[] {top, top, top, top, bottom, bottom, bottom, bottom};
-            if (FrutigerAero.isEnabled()) {
-                row.setBackground(FrutigerAero.glassDrawable(r.container, rowRadii));
-            } else {
-                GradientDrawable back = new GradientDrawable();
-                back.setColor(r.container);
-                back.setCornerRadii(rowRadii);
-                row.setBackground(back);
-            }
+            GradientDrawable back = new GradientDrawable();
+            back.setColor(r.container);
+            back.setCornerRadii(rowRadii);
+            row.setBackground(back);
             row.setClickable(true);
             row.setContentDescription(section.title + ". " + section.note);
 
@@ -551,12 +523,6 @@ final class SettingsHome {
         @Override public void draw(Canvas canvas) {
             int side = Math.min(getBounds().width(), getBounds().height());
             if (side == 0) return;
-            if (FrutigerAero.isEnabled()) {
-                float cx = getBounds().exactCenterX();
-                float cy = getBounds().exactCenterY();
-                FrutigerAero.drawGlassOrb(canvas, cx, cy, side * 0.46f, paint.getColor(), 1f);
-                return;
-            }
             if (TikTokSettingsM3.colorfulIcons()) {
                 float cx = getBounds().exactCenterX();
                 float cy = getBounds().exactCenterY();
@@ -622,14 +588,10 @@ final class SettingsHome {
         float big = 28f * unit, small = 8f * unit;
         float[] btnRadii = first ? new float[] {big, big, small, small, small, small, big, big}
                 : new float[] {small, small, big, big, big, big, small, small};
-        if (FrutigerAero.isEnabled()) {
-            button.setBackground(FrutigerAero.glassDrawable(r.secondary, btnRadii));
-        } else {
-            GradientDrawable back = new GradientDrawable();
-            back.setColor(r.secondary);
-            back.setCornerRadii(btnRadii);
-            button.setBackground(back);
-        }
+        GradientDrawable back = new GradientDrawable();
+        back.setColor(r.secondary);
+        back.setCornerRadii(btnRadii);
+        button.setBackground(back);
         button.setClickable(true);
         ImageView icon = new ImageView(context);
         if (glyph != null) icon.setImageDrawable(glyph);

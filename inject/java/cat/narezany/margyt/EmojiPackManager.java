@@ -38,6 +38,7 @@ public final class EmojiPackManager {
         if (known != null) return known;
         ArrayList<Pack> found = new ArrayList<Pack>();
         found.add(new Pack(Fonts.SYSTEM, "System", "device", null, 1));
+        boolean loaded = false;
         if (context != null) {
             try {
                 InputStream input = context.getAssets().open("margyt/emoji/packs.json");
@@ -68,13 +69,14 @@ public final class EmojiPackManager {
                     if (contains(found, id)) continue;
                     found.add(new Pack(id, name, version, asset, min));
                 }
+                loaded = true;
             } catch (Throwable error) {
                 Diary.note("emoji manifest: " + error.getClass().getSimpleName());
             }
         }
         found.add(new Pack(Fonts.EMOJI_FILE, "Custom font", "user", null, 29));
         known = Collections.unmodifiableList(found);
-        if (context != null) cached = known;
+        if (loaded) cached = known;
         return known;
     }
 
@@ -89,10 +91,12 @@ public final class EmojiPackManager {
     }
 
     public static boolean ready(Context context, String id) {
+        if (context == null) context = Margy.context();
         Pack pack = find(context, id);
         if (pack == null) return false;
         if (Fonts.EMOJI_FILE.equals(id))
-            return context != null && Fonts.emojiFile(context, id).isFile();
+            return android.os.Build.VERSION.SDK_INT >= pack.minAndroid
+                    && context != null && Fonts.emojiFile(context, id).isFile();
         if (pack.asset == null) return true;
         if (android.os.Build.VERSION.SDK_INT < pack.minAndroid || context == null) return false;
         InputStream input = null;

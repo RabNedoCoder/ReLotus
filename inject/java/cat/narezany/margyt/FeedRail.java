@@ -112,9 +112,12 @@ public final class FeedRail {
             for(Map.Entry<View,State> entry:slots.entrySet()){
                 if(entry.getValue().kind!=kind)continue;
                 View v=entry.getKey();
-                if(v==null||!v.isAttachedToWindow()||v.getWidth()<=0||v.getHeight()<=0)continue;
+                if(v==null||!v.isAttachedToWindow()||!v.isShown()||v.getWidth()<=0||v.getHeight()<=0)continue;
                 v.getLocationOnScreen(loc);
-                int sh=v.getResources().getDisplayMetrics().heightPixels;
+                android.util.DisplayMetrics dm=v.getResources().getDisplayMetrics();
+                int sw=dm.widthPixels,sh=dm.heightPixels;
+                int baseX=loc[0]-Math.round(v.getTranslationX());
+                if(baseX+v.getWidth()<=0||(baseX>=sw&&baseX<2500))continue;
                 int cy=loc[1]+v.getHeight()/2;
                 if(cy<0||cy>sh)continue;
                 int dist=Math.abs(cy-(int)(sh*0.65f));
@@ -134,9 +137,12 @@ public final class FeedRail {
         View best=null;int bestDist=Integer.MAX_VALUE;int[] loc=new int[2];
         synchronized(avatars){
             for(View v:avatars.keySet()){
-                if(v==null||!v.isAttachedToWindow()||v.getWidth()<=0||v.getHeight()<=0)continue;
+                if(v==null||!v.isAttachedToWindow()||!v.isShown()||v.getWidth()<=0||v.getHeight()<=0)continue;
                 v.getLocationOnScreen(loc);
-                int sh=v.getResources().getDisplayMetrics().heightPixels;
+                android.util.DisplayMetrics dm=v.getResources().getDisplayMetrics();
+                int sw=dm.widthPixels,sh=dm.heightPixels;
+                int baseX=loc[0]-Math.round(v.getTranslationX());
+                if(baseX+v.getWidth()<=0||(baseX>=sw&&baseX<2500))continue;
                 int cy=loc[1]+v.getHeight()/2;
                 if(cy<0||cy>sh)continue;
                 int dist=Math.abs(cy-(int)(sh*0.55f));

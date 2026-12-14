@@ -114,14 +114,18 @@ final class Sliced {
             View top = root.get();
             boolean there = top != null && top.isAttachedToWindow();
             if (!ahead.isEmpty() && there) {
-                android.view.Choreographer.getInstance().postFrameCallback(this);
-                return;
+                try {
+                    android.view.Choreographer.getInstance().postFrameCallback(this);
+                    return;
+                } catch (Throwable ignored) {}
             }
             if (again && there) {
                 again = false;
                 begin();
-                android.view.Choreographer.getInstance().postFrameCallback(this);
-                return;
+                try {
+                    android.view.Choreographer.getInstance().postFrameCallback(this);
+                    return;
+                } catch (Throwable ignored) {}
             }
             ahead.clear();
             depths.clear();

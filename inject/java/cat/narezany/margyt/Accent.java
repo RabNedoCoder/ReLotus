@@ -89,10 +89,20 @@ public final class Accent {
         Context context = Margy.context();
         if (context == null || android.os.Build.VERSION.SDK_INT < 31) return 0;
         try {
-            int res = Themes.isDark()
+            boolean dark = Themes.isDark();
+            Resources resources = context.getResources();
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                int semantic = resources.getIdentifier(
+                        dark ? "system_primary_dark" : "system_primary_light",
+                        "color", "android");
+                if (semantic != 0) {
+                    return resources.getColor(semantic, context.getTheme()) | 0xFF000000;
+                }
+            }
+            int res = dark
                     ? android.R.color.system_accent1_200
                     : android.R.color.system_accent1_600;
-            return context.getResources().getColor(res, context.getTheme());
+            return resources.getColor(res, context.getTheme());
         } catch (Throwable ignored) {
             try {
                 return context.getResources().getColor(
@@ -160,15 +170,16 @@ public final class Accent {
     }
 
     public static void set(int colour) {
-        cached = colour == 0 ? BUILT_WITH : colour;
+        int chosen = colour == 0 ? BUILT_WITH : colour;
         // swap() keeps the last translated source colour. It must not survive
         // a palette change, or an already-visible like can stay in the old
         // colour until it happens to be painted through another source first.
         forget();
+        cached = chosen;
         SharedPreferences prefs = prefs();
         // a colour picked by hand is also the end of following the wallpaper
         if (prefs != null) {
-            prefs.edit().putInt(KEY, cached).putBoolean(KEY_MATERIAL, false).apply();
+            prefs.edit().putInt(KEY, chosen).putBoolean(KEY_MATERIAL, false).apply();
         }
         Themes.repaintVisible();
         refreshLikeViews();
@@ -265,6 +276,7 @@ public final class Accent {
 
     static void forget() {
         epoch++;
+        cached = 0;
         memo = 0;
         translations=new java.util.concurrent.atomic.AtomicLongArray(256);
         recolouredBitmaps.clear();
@@ -272,6 +284,7 @@ public final class Accent {
         recolouredVectors.clear();
         plainVectors.clear();
         plainPictures.clear();
+        unchangedColours.clear();
     }
 
     // ---------------------------------------------- where a colour is used
@@ -346,16 +359,49 @@ public final class Accent {
      * moved only when nearly every pixel with any colour in it is the red.
      */
     private static boolean plainlyRed(int[] pixels) {
-        int coloured = 0, red = 0;
+        int coloured = 0, red = 0, foreign = 0;
+        float[] hsv = new float[3];
         for (int pixel : pixels) {
             if ((pixel >>> 24) < 48) continue;
             int r = (pixel >> 16) & 0xFF, g = (pixel >> 8) & 0xFF, b = pixel & 0xFF;
             int most = Math.max(r, Math.max(g, b)), least = Math.min(r, Math.min(g, b));
-            if (most - least < 40) continue;   // a grey, a white, a black
+            if (most - least < 24) continue;   // a grey, a white, a black
             coloured++;
-            if (Palette.captures(pixel, TIKTOK)) red++;
+            if (Palette.captures(pixel, TIKTOK)) {
+                red++;
+            } else {
+                // Warm orange/yellow flame cores or violet/magenta/blue tips outside
+                // TikTok's red family indicate a multi-colour illustration (e.g. streak flame).
+                android.graphics.Color.colorToHSV(pixel, hsv);
+                if (hsv[1] >= 0.25f && hsv[2] >= 0.20f
+                        && ((hsv[0] >= 12f && hsv[0] <= 70f)
+                            || (hsv[0] >= 170f && hsv[0] < 300f))) {
+                    foreign++;
+                }
+            }
         }
-        return coloured > 0 && red * 100 >= coloured * 88;
+        return coloured > 0 && red * 100 >= coloured * 96 && foreign * 100 <= coloured * 2;
+    }
+
+    /** Whether a vector is monochrome TikTok secondary cyan/green (not a multi-colour icon). */
+    private static boolean plainlySecondary(int[] pixels) {
+        int coloured = 0, secondary = 0;
+        for (int pixel : pixels) {
+            if ((pixel >>> 24) < 48) continue;
+            int r = (pixel >> 16) & 0xFF, g = (pixel >> 8) & 0xFF, b = pixel & 0xFF;
+            int most = Math.max(r, Math.max(g, b)), least = Math.min(r, Math.min(g, b));
+            if (most - least < 24) continue;
+            coloured++;
+            if (Palette.secondary(pixel)) secondary++;
+        }
+        return coloured > 0 && secondary * 100 >= coloured * 96;
+    }
+
+    /** Multi-colour streak flames must keep their native gradient and never be partially recoloured. */
+    private static boolean isStreakView(View view) {
+        if (view == null) return false;
+        String name = Names.of(view);
+        return name.contains("streak") || name.contains("flame") || name.contains("fire");
     }
 
     /** Pictures at least this many pixels are worth reading from disk (64x64). */
@@ -400,12 +446,14 @@ public final class Accent {
             // Nearly every picture has no red in it. That is found out from the pixels in hand, before they are
             // hashed for the disk and the disk is asked: that used to be done for every picture there is, on
             // the thread a screen is being put together on.
-            if (!plainlyRed(pixels)) return drawable;
+            if (!plainlyRed(pixels)) {
+                untouchedBitmaps.put(source, target);
+                return drawable;
+            }
             // Larger pictures are remembered across runs, keyed by their pixels.
-            // "bmp2": what was kept under the old name includes pictures that
-            // should never have been moved, and must not be handed back
+            // "bmp3": strict monochrome check + fringe mapping (no magenta tip artifacts).
             String diskKey = width * height >= DISK_MIN
-                    ? "bmp2|" + Integer.toHexString(target) + "|"
+                    ? "bmp3|" + Integer.toHexString(target) + "|"
                         + RecolourCache.hash(pixels, width, height) : null;
             if (diskKey != null) {
                 byte[] saved = RecolourCache.get(diskKey);
@@ -426,7 +474,7 @@ public final class Accent {
                 for (int i = 0; i < pixels.length; i++) {
                     int pixel = pixels[i];
                     if ((pixel >>> 24) == 0) continue;
-                    int now = Palette.map(pixel, TIKTOK, target);
+                    int now = Palette.mapFringe(pixel, TIKTOK, target);
                     if (now != pixel) { pixels[i] = now; any = true; }
                 }
             }
@@ -489,7 +537,7 @@ public final class Accent {
             int[] pixels = new int[width * height];
             drawn.getPixels(pixels, 0, width, 0, 0, width, height);
             String diskKey = width * height >= DISK_MIN
-                    ? "vec2|" + Integer.toHexString(target) + "|"
+                    ? "vec3|" + Integer.toHexString(target) + "|"
                         + RecolourCache.hash(pixels, width, height) : null;
             if (diskKey != null) {
                 byte[] saved = RecolourCache.get(diskKey);
@@ -505,12 +553,15 @@ public final class Accent {
             }
             boolean any = false;
             boolean red = plainlyRed(pixels);
-            for (int i = 0; i < pixels.length; i++) {
-                int pixel = pixels[i];
-                if ((pixel >>> 24) == 0) continue;
-                int now = red ? Palette.map(pixel, TIKTOK, target) : pixel;
-                if (now == pixel && Palette.secondary(pixel)) now = Palette.toAccent(pixel, target);
-                if (now != pixel) { pixels[i] = now; any = true; }
+            boolean secondary = !red && plainlySecondary(pixels);
+            if (red || secondary) {
+                for (int i = 0; i < pixels.length; i++) {
+                    int pixel = pixels[i];
+                    if ((pixel >>> 24) == 0) continue;
+                    int now = red ? Palette.mapFringe(pixel, TIKTOK, target)
+                            : (Palette.secondary(pixel) ? Palette.toAccent(pixel, target) : pixel);
+                    if (now != pixel) { pixels[i] = now; any = true; }
+                }
             }
             if (!any) {
                 if (state != null) plainVectors.add(state);
@@ -672,14 +723,14 @@ public final class Accent {
             TextView text=(TextView)view;
             ColorStateList colours=text.getTextColors(), hints=text.getHintTextColors();
             ColorStateList newColours=repaintedColours(colours), newHints=repaintedColours(hints);
-            if (newColours!=colours) text.setTextColor(newColours);
+            if (newColours!=colours) text.setTextColor(readableTextList(text, newColours));
             if (newHints!=hints) text.setHintTextColor(newHints);
             ColorStateList links=text.getLinkTextColors(), newLinks=repaintedColours(links);
-            if (newLinks!=links) text.setLinkTextColor(newLinks);
+            if (newLinks!=links) text.setLinkTextColor(readableTextList(text, newLinks));
             paintSpans(text);
             accentReply(text);
         }
-        if (view instanceof ImageView) {
+        if (view instanceof ImageView && !isStreakView(view)) {
             ImageView image = (ImageView) view;
             ColorStateList tint=image.getImageTintList(), newTint=repaintedColours(tint);
             if (newTint!=tint) image.setImageTintList(newTint);
@@ -881,8 +932,9 @@ public final class Accent {
         if (mapped!=null) {
             int fallback=mapped.getDefaultColor();int custom=AppearanceColors.forView(view,fallback);
             if (custom!=fallback) mapped=ColorStateList.valueOf(custom);
+            if (mapped!=colours) mapped=readableTextList(view, mapped);
         }
-        view.setTextColor(mapped);AppearanceColors.accentCreatorLabel(view);tintTextCursor(view);
+        view.setTextColor(mapped);AppearanceColors.accentCreatorLabel(view);accentReply(view);tintTextCursor(view);
     }
     public static void setHintTextColor(TextView view,ColorStateList colours) {
         view.setHintTextColor(moved(colours));
@@ -925,6 +977,10 @@ public final class Accent {
     }
 
     public static void setImageResource(ImageView view, int id) {
+        if (isStreakView(view)) {
+            view.setImageResource(id);
+            return;
+        }
         {
             Drawable out = null;
             if (out == null && colour() != TIKTOK) {
@@ -975,6 +1031,7 @@ public final class Accent {
 
     public static void setImageTintList(ImageView view, ColorStateList colours) {
         if (view == null) return;
+        if (isStreakView(view)) { view.setImageTintList(colours); return; }
         if (LikeColors.isLikeView(view))
             AppearanceColors.rememberImageTint(view, colours);
         ColorStateList mapped = moved(colours);
@@ -1702,7 +1759,7 @@ public final class Accent {
                 if ((pixel >>> 24) == 0) continue;
                 Integer known = memo.get(pixel);
                 if (known == null) {
-                    known = Palette.map(pixel, TIKTOK, target);
+                    known = Palette.mapFringe(pixel, TIKTOK, target);
                     memo.put(pixel, known);
                 }
                 pixels[i] = known;
@@ -1777,6 +1834,10 @@ public final class Accent {
 
     private static void paintIcon(TuxIconView icon, int colour) {
         if (icon == null) return;
+        if (isStreakView(icon)) {
+            icon.setColor(colour);
+            return;
+        }
         int mapped = LikeColors.forView(icon, colour, swap(colour));
         icon.setColor(AppearanceColors.forView(icon, mapped));
         LikeColors.syncCount(icon, LikeColors.liked(colour));
@@ -1784,6 +1845,11 @@ public final class Accent {
 
     private static void paintColorFilter(ImageView view, int colour, PorterDuff.Mode mode) {
         if (view == null) return;
+        if (isStreakView(view)) {
+            if (mode == null) view.setColorFilter(colour);
+            else view.setColorFilter(colour, mode);
+            return;
+        }
         int mapped = LikeColors.forView(view, colour, swap(colour));
         int chosen = AppearanceColors.forView(view, mapped);
         if (mode == null) view.setColorFilter(chosen);
@@ -1864,7 +1930,66 @@ public final class Accent {
         int original=source==null?current:source;
         if(!Palette.captures(original,TIKTOK))return;
         synchronized(textSources){textSources.put(view,original);}
-        view.setTextColor((original&0xff000000)|(accent()&0xffffff));
+        int target = (original & 0xff000000) | (accent() & 0xffffff);
+        view.setTextColor(readableText(view, target));
+    }
+
+    /** Ensures an accent-recoloured text colour has legible contrast against the view's surface. */
+    static int readableText(View view, int colour) {
+        int alpha = colour & 0xFF000000;
+        if ((alpha >>> 24) < 128) return colour;
+        int solid = 0xFF000000 | (colour & 0xFFFFFF);
+        try {
+            int ground = view == null ? 0 : Md3.behind(view);
+            if (ground == 0) ground = Themes.isDark() ? 0xFF141218 : 0xFFFEF7FF;
+            else ground |= 0xFF000000;
+            if (NavBar.contrast(solid, ground) >= 4.5f) return colour;
+            boolean darkSurface = NavBar.bright(ground) < 0.45f;
+            int toward;
+            if (darkSurface) {
+                Monet.Scheme m = Monet.available() ? Monet.scheme(true) : null;
+                toward = m != null ? m.onSurface : 0xFFF2F2F7;
+                if (NavBar.bright(toward) < 0.70f) toward = 0xFFF2F2F7;
+            } else {
+                Monet.Scheme m = Monet.available() ? Monet.scheme(false) : null;
+                toward = m != null ? m.onSurface : 0xFF161823;
+                if (NavBar.bright(toward) > 0.30f) toward = 0xFF161823;
+            }
+            int adjusted = NavBar.readable(solid, ground, toward, 4.5f);
+            return alpha | (adjusted & 0xFFFFFF);
+        } catch (Throwable ignored) {
+            return colour;
+        }
+    }
+
+    private static ColorStateList readableTextList(View view, ColorStateList list) {
+        if (list == null) return null;
+        try {
+            int[] colours = (int[]) call(list, "getColors");
+            int[][] states = (int[][]) call(list, "getStates");
+            if (colours == null || states == null || colours.length == 0
+                    || states.length < colours.length) {
+                if (list.isStateful()) return list;
+                int was = list.getDefaultColor();
+                int now = readableText(view, was);
+                return now == was ? list : ColorStateList.valueOf(now);
+            }
+            int[] out = new int[colours.length];
+            int[][] kept = new int[colours.length][];
+            boolean any = false;
+            for (int i = 0; i < colours.length; i++) {
+                kept[i] = states[i];
+                out[i] = readableText(view, colours[i]);
+                any |= out[i] != colours[i];
+            }
+            if (!any) return list;
+            ColorStateList adjusted = new ColorStateList(kept, out);
+            OwnedColours known = ownedColours.get(list);
+            if (known != null) ownedColours.put(adjusted, known);
+            return adjusted;
+        } catch (Throwable ignored) {
+            return list;
+        }
     }
 
     /**
@@ -1917,7 +2042,9 @@ public final class Accent {
 
     public static void setTextColor(TextView view, int colour) {
         synchronized(textSources){textSources.put(view,sourceColour(colour));}
-        view.setTextColor(AppearanceColors.forView(view, sourced(colour)));
+        int mapped = AppearanceColors.forView(view, sourced(colour));
+        if (mapped != colour) mapped = readableText(view, mapped);
+        view.setTextColor(mapped);
         AppearanceColors.accentCreatorLabel(view);
         accentReply(view);
         tintTextCursor(view);
@@ -1981,7 +2108,7 @@ public final class Accent {
     private static final java.util.Map<TextView,Integer> textSources=new java.util.WeakHashMap<>();
     private static final java.util.Map<TuxIconView,Integer> tintSources=new java.util.WeakHashMap<>();
     private static int sourceColour(int value){return (value&0xffffff)==(colour()&0xffffff)?(value&0xff000000)|(TIKTOK&0xffffff):value;}
-    public static void setTintColor(TuxIconView view,int colour){if(view==null)return;if(Boolean.TRUE.equals(view.getTag(0x54544C48)))Heart.setTintColor(view,colour);else {synchronized(tintSources){tintSources.put(view,sourceColour(colour));}view.setTintColor(AppearanceColors.loadingDots(view)?loadingDotTint(colour):sourced(colour));}}
+    public static void setTintColor(TuxIconView view,int colour){if(view==null)return;if(isStreakView(view)){view.setTintColor(colour);return;}if(Boolean.TRUE.equals(view.getTag(0x54544C48)))Heart.setTintColor(view,colour);else {synchronized(tintSources){tintSources.put(view,sourceColour(colour));}view.setTintColor(AppearanceColors.loadingDots(view)?loadingDotTint(colour):sourced(colour));}}
     public static int getColor(Context context, int id) {
         return sourced(context.getColor(id));
     }

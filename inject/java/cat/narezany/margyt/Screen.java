@@ -57,15 +57,19 @@ public final class Screen {
         if (current.get() == activity) current = new WeakReference<Activity>(null);
         if (barOwner.get() == activity) hideProgressWindow();
         // an offer belongs to the screen it was made on
-        Dialog open = showing;
-        if (open != null) {
-            showing = null;
-            close(open);
+        if (offerOwner.get() == activity) {
+            Dialog open = showing;
+            offerOwner = new WeakReference<Activity>(null);
+            if (open != null) {
+                showing = null;
+                close(open);
+            }
         }
     }
 
     /** At most one offer at a time: a second replaces the first. */
     private static volatile Dialog showing;
+    private static WeakReference<Activity> offerOwner = new WeakReference<Activity>(null);
 
     public static Activity now() {
         return current.get();
@@ -153,6 +157,7 @@ public final class Screen {
                     });
                     dialog.show();
                     showing = dialog;
+                    offerOwner = new WeakReference<Activity>(activity);
 
                     WindowManager.LayoutParams params = window.getAttributes();
                     params.width = ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -201,6 +206,10 @@ public final class Screen {
     }
 
     private static void close(Dialog dialog) {
+        if (showing == dialog) {
+            showing = null;
+            offerOwner = new WeakReference<Activity>(null);
+        }
         try {
             if (dialog.isShowing()) dialog.dismiss();
         } catch (Throwable ignored) {
@@ -261,6 +270,7 @@ public final class Screen {
                     if (activity == null || activity.isFinishing()) return;
                     TextView already = barText;
                     if (already != null && bar != null && barOwner.get()==activity && bar.isShowing()) {
+                        already.setText(progressJobs.line()==null?Local.of("Задачи"):Local.of("Загрузка"));
                         if(!line.equals(already.getContentDescription()))already.setContentDescription(line);
                         updateProgress();
                         return;
@@ -298,7 +308,7 @@ public final class Screen {
                     params.width = Math.min(dp(activity,260),activity.getResources().getDisplayMetrics().widthPixels-dp(activity,32));
                     params.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                     params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                    params.y = dp(activity, 56);
+                    params.y = topInset(activity);
                     window.setAttributes(params);
 
                     bar = dialog;
@@ -372,7 +382,7 @@ public final class Screen {
             dialog.setContentView(text);dialog.show();
             WindowManager.LayoutParams params=window.getAttributes();
             params.width=ViewGroup.LayoutParams.WRAP_CONTENT;params.height=ViewGroup.LayoutParams.WRAP_CONTENT;
-            params.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;params.y=dp(owner,56)+dp(owner,56)+dp(owner,8);window.setAttributes(params);
+            params.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;params.y=topInset(owner)+dp(owner,56)+dp(owner,8);window.setAttributes(params);
             if(Motion.enabled(owner)){text.setAlpha(0f);text.setTranslationY(-dp(owner,6));text.animate().alpha(1f).translationY(0).setStartDelay(260L).setDuration(260L).start();}
             noteDialog=dialog;
         }catch(Throwable error){Diary.note("note: "+error);}
@@ -382,6 +392,19 @@ public final class Screen {
         int colour = Accent.colour();
         int red = (colour >> 16) & 0xFF, green = (colour >> 8) & 0xFF, blue = colour & 0xFF;
         return (red * 299 + green * 587 + blue * 114) / 1000 > 150 ? 0xFF1C2C24 : 0xFFFFFFFF;
+    }
+
+    private static int topInset(Activity activity) {
+        int fallback = dp(activity, 56);
+        try {
+            int id = activity.getResources().getIdentifier("status_bar_height", "dimen", "android");
+            if (id != 0) {
+                int status = activity.getResources().getDimensionPixelSize(id);
+                if (status > 0) return Math.max(fallback, status + dp(activity, 12));
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     private static int dp(Activity activity, int value) {

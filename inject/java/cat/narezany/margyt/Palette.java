@@ -85,6 +85,36 @@ public final class Palette {
     }
 
     /**
+     * Like {@link #map}, but for bitmaps/vectors already verified to be monochrome
+     * TikTok red/pink icons: also shifts narrow magenta/pink/warm-orange anti-alias
+     * or tip fringe pixels onto {@code accent} so no un-recoloured pink tip remains.
+     */
+    public static int mapFringe(int colour, int reference, int accent) {
+        if (reference == accent) return colour;
+        if ((colour & 0xFFFFFF) == (accent & 0xFFFFFF)) return colour;
+        int direct = map(colour, reference, accent);
+        if (direct != colour) return direct;
+        if ((reference & 0xFFFFFF) != 0xFE2C55) return colour;
+        try {
+            float[] here = hsv(colour);
+            if (here[1] < 0.05f || here[2] < 0.12f) return colour;
+            if (here[0] < 270f && here[0] > 35f) return colour;
+            float[] from = hsv(reference);
+            float[] to = hsv(accent);
+            float delta = here[0] - from[0];
+            if (delta > 180f) delta -= 360f;
+            if (delta < -180f) delta += 360f;
+            float hue = ((to[0] + delta * 0.5f) % 360f + 360f) % 360f;
+            float saturation = from[1] == 0f ? to[1] : to[1] * (here[1] / from[1]);
+            float value = from[2] == 0f ? to[2] : to[2] * (here[2] / from[2]);
+            return Color.HSVToColor(Color.alpha(colour),
+                    new float[]{hue, clamp(saturation), clamp(value)});
+        } catch (Throwable ignored) {
+            return colour;
+        }
+    }
+
+    /**
      * TikTok's other two hues: the cyan half of the brand and the green of
      * "online". Neither is in the red family, so neither moved with the accent,
      * which left a cyan plus, cyan tabs and a green presence dot on screen next

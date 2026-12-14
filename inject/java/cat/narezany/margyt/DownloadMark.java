@@ -29,6 +29,8 @@ final class DownloadMark extends android.widget.LinearLayout {
     }
     int initialHeight(){return Math.round(startHeight);}
     void morph(float value){phase=Math.max(0,Math.min(1,value));if(label!=null)label.setAlpha(Math.max(0,1-phase/0.28f));invalidate();}
+    private static double lum(int c){double r=((c>>16)&255)/255.0,g=((c>>8)&255)/255.0,b=(c&255)/255.0;r=r<=0.03928?r/12.92:Math.pow((r+0.055)/1.055,2.4);g=g<=0.03928?g/12.92:Math.pow((g+0.055)/1.055,2.4);b=b<=0.03928?b/12.92:Math.pow((b+0.055)/1.055,2.4);return 0.2126*r+0.7152*g+0.0722*b;}
+    private static int waveAccent(){int c=Accent.colour()|0xFF000000;double bg=lum(0xFF24262B)+0.05;for(int s=0;s<=10;s++){int m=DownloadMorph.colour(c,0xFFFFFFFF,s/10f)|0xFF000000;double fg=lum(m)+0.05;if(Math.max(fg,bg)/Math.min(fg,bg)>=3.0)return m;}return 0xFFFFFFFF;}
     @Override protected void onDraw(android.graphics.Canvas canvas){
         float width=completing?startWidth:getWidth(),height=completing?startHeight:getHeight();if(width<=0 || height<=0)return;
         float t=completing?phase:0,cx=getWidth()/2f,cy=getHeight()/2f;
@@ -46,6 +48,7 @@ final class DownloadMark extends android.widget.LinearLayout {
         float left=-(width/2-16*density),right=-left;
         float base=lineY,p=startProgress,amp=startAmplitude,clock=startCycle;
         boolean moving=Motion.enabled(getContext());
+        boolean animateNext=moving;
         if(!completing){
             long now=android.os.SystemClock.uptimeMillis();float dt=Math.min(0.05f,Math.max(0,(now-lastFrame)/1000f));lastFrame=now;
             float target=percent<0?0.35f:percent/100f;
@@ -55,19 +58,21 @@ final class DownloadMark extends android.widget.LinearLayout {
             base=meter.getTop()+meter.getHeight()/2f-height/2f;
             if(percent<0 && moving)p=0.35f+0.25f*(float)(0.5-0.5*Math.cos(now*Math.PI/1000));
             startProgress=p;
+            if(percent>=0 && Math.abs(displayed-target)<0.001f && amplitude<0.001f && DownloadWave.amplitude(displayed)<=0.001f)animateNext=false;
         }
         float end=left+(right-left)*p;
+        int waveColor=waveAccent();
         paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);paint.setStrokeWidth(4*density);
         float trackStart=Math.min(right,end+8*density);
-        if(trackStart<right && t<0.2f){stroke.reset();stroke.moveTo(cx+trackStart,cy+base);stroke.lineTo(cx+right,cy+base);int alpha=Math.round(51*Math.max(0,1-t/0.2f));paint.setColor((Accent.colour()&0xFFFFFF)|(alpha<<24));canvas.drawPath(stroke,paint);}
-        if(p<=0 && !completing){if(moving && isAttachedToWindow() && isShown())postInvalidateOnAnimation();return;}
+        if(trackStart<right && t<0.2f){stroke.reset();stroke.moveTo(cx+trackStart,cy+base);stroke.lineTo(cx+right,cy+base);int alpha=Math.round(51*Math.max(0,1-t/0.2f));paint.setColor((waveColor&0xFFFFFF)|(alpha<<24));canvas.drawPath(stroke,paint);}
+        if(p<=0 && !completing){if(animateNext && isAttachedToWindow() && isShown())postInvalidateOnAnimation();return;}
         stroke.reset();for(int i=0;i<=128;i++){
             float u=i/128f,sourceX=DownloadMorph.mix(left,end,u),sourceY=base+DownloadWave.offset(sourceX-left,density,clock,amp)*(1-t)*(1-t);
             float x=cx+DownloadMorph.mix(sourceX,DownloadWave.checkX(u)*density,t),y=cy+DownloadMorph.mix(sourceY,DownloadWave.checkY(u)*density,t);
             if(i==0)stroke.moveTo(x,y);else stroke.lineTo(x,y);
         }
         paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-        paint.setStrokeWidth(DownloadMorph.mix(4*density,2.5f*density,t));paint.setColor(DownloadMorph.colour(Accent.colour(),contrast,t));canvas.drawPath(stroke,paint);
-        if(!completing && moving && isAttachedToWindow() && isShown())postInvalidateOnAnimation();
+        paint.setStrokeWidth(DownloadMorph.mix(4*density,2.5f*density,t));paint.setColor(DownloadMorph.colour(waveColor,contrast,t));canvas.drawPath(stroke,paint);
+        if(!completing && animateNext && isAttachedToWindow() && isShown())postInvalidateOnAnimation();
     }
 }

@@ -90,10 +90,11 @@ public final class Loading {
             if (width <= 0 || height <= 0) return false;
 
             if (!wouldDraw(view, width, height)) return true;
-            shape(canvas, width, height);
+            boolean animate = Motion.enabled(view.getContext());
+            shape(view, canvas, width, height, animate);
             // TikTok asks for its next frame some milliseconds on; a shape
             // that turns wants every one
-            if (view.isShown()) view.postInvalidateOnAnimation();
+            if (animate && view.isAttachedToWindow() && view.isShown()) view.postInvalidateOnAnimation();
             return true;
         } catch (Throwable error) {
             if (!complained) {
@@ -147,8 +148,8 @@ public final class Loading {
     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Path path = new Path();
 
-    private static void shape(Canvas canvas, int width, int height) {
-        long now = SystemClock.uptimeMillis();
+    private static void shape(View view, Canvas canvas, int width, int height, boolean animate) {
+        long now = animate ? SystemClock.uptimeMillis() : 0L;
         float along = (now % (STEP * SHAPES)) / (float) STEP;
         int from = (int) along;
         int to = (from + 1) % SHAPES;
@@ -176,7 +177,12 @@ public final class Loading {
         }
         path.close();
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Accent.colour() | 0xFF000000);
+        int fill = Accent.colour() | 0xFF000000;
+        try {
+            fill = ProfileM3.roles(view).primary | 0xFF000000;
+        } catch (Throwable ignored) {
+        }
+        paint.setColor(fill);
         canvas.drawPath(path, paint);
     }
 

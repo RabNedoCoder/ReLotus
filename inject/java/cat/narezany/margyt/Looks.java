@@ -34,7 +34,7 @@ public final class Looks {
 
     /** index in this run's table -> uid */
     private static final String[] slots = new String[MOST];
-    private static int taken;
+    private static volatile int taken;
 
     // ------------------------------------------------------------- the data
 
@@ -89,8 +89,10 @@ public final class Looks {
             if (uid.equals(slots[i])) return String.valueOf((char) (first() + i));
         }
         if (taken == MOST) return "";
-        slots[taken] = uid;
-        return String.valueOf((char) (first() + taken++));
+        int index = taken;
+        slots[index] = uid;
+        taken = index + 1;
+        return String.valueOf((char) (first() + index));
     }
 
     public static boolean isMark(char c) {
@@ -112,7 +114,8 @@ public final class Looks {
     public static void paint(TextView view, int[] colours) {
         if (view == null || colours == null || colours.length < 2) return;
         try {
-            float width = view.getPaint().measureText(view.getText().toString());
+            CharSequence text = view.getText();
+            float width = text == null ? 0f : view.getPaint().measureText(text, 0, text.length());
             if (width <= 0) width = view.getWidth();
             if (width <= 0) return;
             view.getPaint().setShader(new LinearGradient(
@@ -136,6 +139,7 @@ public final class Looks {
             if (view.getTag(PAINTED) == null) return;
             view.getPaint().setShader(null);
             view.setTag(PAINTED, null);
+            view.invalidate();
         } catch (Throwable ignored) {
         }
     }

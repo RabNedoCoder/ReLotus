@@ -65,6 +65,7 @@ public final class FeedHide {
         shown = null;
         View row = topRow == null ? null : topRow.get();
         if (row != null) row.post(FeedHide::frame);
+        else new android.os.Handler(android.os.Looper.getMainLooper()).post(FeedHide::frame);
     }
 
     // ------------------------------------------------------------------ the top row
@@ -77,7 +78,8 @@ public final class FeedHide {
     private static int liveId = -1, searchId, rowId, descId, boxId, hostId, titleId;
     private static WeakReference<ViewGroup> topRow;
     private static WeakReference<View> live, search, window;
-    private static View[] tabs = new View[0];
+    @SuppressWarnings("unchecked")
+    private static WeakReference<View>[] tabs = new WeakReference[0];
     private static int[] tabKinds = new int[0];
 
     private static void names(View any) {
@@ -128,12 +130,16 @@ public final class FeedHide {
             if (searchBtn != null) search = new WeakReference<View>(searchBtn);
             if (shelf != null) window = new WeakReference<View>(shelf);
             if (strip != null && strip.getChildCount() > 0) {
-                tabs = new View[strip.getChildCount()];
-                tabKinds = new int[tabs.length];
-                for (int i = 0; i < tabs.length; i++) {
-                    tabs[i] = strip.getChildAt(i);
-                    tabKinds[i] = tabKind(tabs[i]);
+                @SuppressWarnings("unchecked")
+                WeakReference<View>[] nextTabs = new WeakReference[strip.getChildCount()];
+                int[] nextKinds = new int[nextTabs.length];
+                for (int i = 0; i < nextTabs.length; i++) {
+                    View child = strip.getChildAt(i);
+                    nextTabs[i] = new WeakReference<View>(child);
+                    nextKinds[i] = tabKind(child);
                 }
+                tabs = nextTabs;
+                tabKinds = nextKinds;
             }
             frame();
         } catch (Throwable error) {
@@ -161,14 +167,20 @@ public final class FeedHide {
                     ? ((ViewGroup) inner).getChildAt(0) : null;
             if (strip instanceof ViewGroup) {
                 ViewGroup list = (ViewGroup) strip;
-                tabs = new View[list.getChildCount()];
-                tabKinds = new int[tabs.length];
-                for (int i = 0; i < tabs.length; i++) {
-                    tabs[i] = list.getChildAt(i);
-                    tabKinds[i] = tabKind(tabs[i]);
+                @SuppressWarnings("unchecked")
+                WeakReference<View>[] nextTabs = new WeakReference[list.getChildCount()];
+                int[] nextKinds = new int[nextTabs.length];
+                for (int i = 0; i < nextTabs.length; i++) {
+                    View child = list.getChildAt(i);
+                    nextTabs[i] = new WeakReference<View>(child);
+                    nextKinds[i] = tabKind(child);
                 }
+                tabs = nextTabs;
+                tabKinds = nextKinds;
             } else {
-                tabs = new View[0];
+                @SuppressWarnings("unchecked")
+                WeakReference<View>[] empty = new WeakReference[0];
+                tabs = empty;
                 tabKinds = new int[0];
             }
             frame();
@@ -233,7 +245,9 @@ public final class FeedHide {
             } else {
                 block = words;
             }
-            Page page = new Page(title == null ? null : blockOf(title), block, after);
+            View nameBlock = title == null ? null : blockOf(title);
+            if (nameBlock == null) nameBlock = title;
+            Page page = new Page(nameBlock, block, after);
             synchronized (pages) {
                 pages.put(host, page);
             }
@@ -278,13 +292,14 @@ public final class FeedHide {
             set(v, minimal || !shown(LIVE));
             v = search == null ? null : search.get();
             set(v, minimal || !shown(SEARCH));
-            View[] list = tabs;
+            WeakReference<View>[] list = tabs;
             int[] kinds = tabKinds;
             boolean every = list.length > 0;
             for (int i = 0; i < list.length && i < kinds.length; i++) {
+                View tab = list[i] == null ? null : list[i].get();
                 // the tabs that are not known (a community, a city) go with the recommendations they are beside
                 boolean hide = minimal || !shown(kinds[i] >= 0 ? kinds[i] : FOR_YOU);
-                set(list[i], hide);
+                set(tab, hide);
                 if (!hide) every = false;
             }
             // with every tab gone the capsule behind them has nothing in it
@@ -302,7 +317,7 @@ public final class FeedHide {
         if (v == null) return;
         if (hide) {
             if (v.getVisibility() != View.GONE) {
-                v.setTag(PRIOR, Integer.valueOf(v.getVisibility()));
+                if (v.getTag(PRIOR) == null) v.setTag(PRIOR, Integer.valueOf(v.getVisibility()));
                 v.setVisibility(View.GONE);
             }
         } else {

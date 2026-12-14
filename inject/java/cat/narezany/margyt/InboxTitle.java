@@ -35,6 +35,8 @@ final class InboxTitle {
         if (clean.length() > 40) clean = clean.substring(0, 40);
         context.getSharedPreferences(Margy.PREFS, Context.MODE_PRIVATE)
                 .edit().putString(KEY, clean).apply();
+        cachedTitle = clean;
+        loaded = true;
     }
 
     /** The text to show: the person's own title for the chat list heading, otherwise the text as it was. */
@@ -64,7 +66,9 @@ final class InboxTitle {
 
     /** Called when the person changes it, so the new heading shows at once. */
     static void changed(String title) {
-        cachedTitle = title == null ? "" : title.trim();
+        String clean = title == null ? "" : title.trim();
+        if (clean.length() > 40) clean = clean.substring(0, 40);
+        cachedTitle = clean;
         loaded = true;
     }
 }
