@@ -1,8 +1,8 @@
 {
   "_comment": "Re:lotus update descriptor checked by Updater.java.",
-  "version": "1.0.7",
-  "url": "https://github.com/RabNedoCoder/ReLotus/releases/download/v1.0.7/ReLotus-v1.0.7-tiktok-48.2.4.apk",
-  "notes": "Re:lotus v1.0.7 based on TikTok 48.2.4.",
-  "notes_ru": "Re:lotus v1.0.7 на базе TikTok 48.2.4.",
-  "notes_uk": "Re:lotus v1.0.7 на базі TikTok 48.2.4."
+  "version": "1.0.8",
+  "url": "https://github.com/RabNedoCoder/ReLotus/releases/download/v1.0.8/ReLotus-v1.0.8-tiktok-48.3.2.apk",
+  "notes": "Re:lotus v1.0.8 based on TikTok 48.3.2.",
+  "notes_ru": "Re:lotus v1.0.8 на базе TikTok 48.3.2.",
+  "notes_uk": "Re:lotus v1.0.8 на базі TikTok 48.3.2."
 }
